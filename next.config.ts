@@ -3,6 +3,15 @@ import type { NextConfig } from 'next'
 const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
+  // Bots on this list bypass the prerendered page and get a fresh, uncacheable server render on
+  // every request, i.e. one Netlify function invocation per hit. Next's default list also has the
+  // search crawlers (Bingbot, Yandex, Applebot, Baidu, AdsBot-Google, Google-InspectionTool, ...),
+  // which walk all ~9k book pages; they now get the cached HTML like everyone else. Prerendered
+  // pages already carry their metadata in <head>; a book page's first, uncached render streams it,
+  // which crawlers that run JS handle and which later crawls get from the cached page.
+  // Link-preview bots stay: they only fetch when someone shares a link and need <head> tags then.
+  htmlLimitedBots:
+    /Twitterbot|facebookexternalhit|facebookcatalog|LinkedInBot|Slackbot|Discordbot|WhatsApp|SkypeUriPreview|redditbot|vkShare|quora link preview|tumblr|bitlybot|TelegramBot|Pinterestbot/,
   images: {
     // Object form (not new URL(...)) so cover URLs with a ?time= cache-buster are allowed.
     remotePatterns: [

@@ -7,12 +7,17 @@ interface BookCoverProps {
   priority?: boolean
 }
 
+// Vercel's Hobby plan includes only 5,000 image transformations a month, far fewer than ~9k covers
+// at several widths. Covers are already small thumbnails on their own CDNs, so on Vercel the
+// browser loads them directly. Netlify's Image CDN has no such cap, so it still optimizes them.
+const UNOPTIMIZED_COVERS = Boolean(process.env.VERCEL)
+
 // Fixed 2:3 frame; books without art get a generated title plate.
 export function BookCover({ title, coverUrl, sizes, priority }: BookCoverProps) {
   return (
     <div className='relative aspect-[2/3] w-full overflow-hidden rounded-md bg-panel shadow-lg shadow-black/40 ring-1 ring-line'>
       {coverUrl ? (
-        <Image src={coverUrl} alt={`Cover of ${title}`} fill sizes={sizes} className='object-cover' priority={priority} />
+        <Image src={coverUrl} alt={`Cover of ${title}`} fill sizes={sizes} className='object-cover' priority={priority} unoptimized={UNOPTIMIZED_COVERS} />
       ) : (
         <div className='flex h-full flex-col justify-between bg-gradient-to-br from-panel-hi via-panel to-ink p-3'>
           <span className='h-px w-8 bg-copper' />

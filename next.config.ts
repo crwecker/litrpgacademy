@@ -1,4 +1,11 @@
 import type { NextConfig } from 'next'
+import { CRAWLER_TOKENS } from './src/lib/crawlers'
+
+// Crawling is off (see src/app/robots.ts). Known crawlers asking for a page that may need a server
+// render are sent to /robots.txt instead. Vercel applies this at its CDN, so it costs no function
+// call; on Netlify the edge function in netlify/edge-functions/ answers them with a 403 first.
+const CRAWLER_UA_HEADER = { type: 'header' as const, key: 'user-agent', value: `.*(?:${CRAWLER_TOKENS.join('|')}).*` }
+const CRAWLER_BLOCKED_PATHS = ['/book/:path*', '/u/:path*', '/search', '/sitemap.xml']
 
 const nextConfig: NextConfig = {
   cacheComponents: true,
@@ -27,6 +34,7 @@ const nextConfig: NextConfig = {
   // Routes from the 2025 app that no longer exist.
   async redirects() {
     return [
+      ...CRAWLER_BLOCKED_PATHS.map(source => ({ source, has: [CRAWLER_UA_HEADER], destination: '/robots.txt', permanent: false })),
       { source: '/community-favorites', destination: '/search?sort=community', permanent: true },
       // Filtered browse URLs moved to /search so /books and realm pages can stay static.
       ...['q', 'tag', 'sort', 'page'].flatMap(key => [

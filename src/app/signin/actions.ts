@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation'
 import { createMagicLink, sendMagicLinkEmail, slugifyName } from '@/lib/auth'
 import { db } from '@/lib/db'
 import { safeNext } from '@/lib/safe-next'
+import { SITE_URL } from '@/lib/site'
 import { deleteSession } from '@/lib/session'
 
 export type SignInState =
@@ -37,10 +38,10 @@ export async function requestSignIn(_prev: SignInState, formData: FormData): Pro
   if (recent >= 3) return { step: 'email', error: 'Too many sign-in links. Check your inbox or try again in a few minutes.' }
 
   const token = await createMagicLink(user.id)
-  const requestHeaders = await headers()
-  const host = requestHeaders.get('x-forwarded-host') ?? requestHeaders.get('host')
-  const proto = requestHeaders.get('x-forwarded-proto') ?? (host?.startsWith('localhost') ? 'http' : 'https')
-  const url = `${proto}://${host}/auth/verify?token=${token}&next=${encodeURIComponent(next)}`
+  // In production the link always points at SITE_URL. Request headers like X-Forwarded-Host can be
+  // set by the client (Fly's proxy passes them through), and a link built from them would send the
+  // victim's token to an attacker's host. Local development uses the request's own host.
+  const url = `${await linkOrigin()}/auth/verify?token=${token}&next=${encodeURIComponent(next)}`
 
   // Local development shows the link on the page instead of sending real email.
   if (process.env.NODE_ENV !== 'production') return { step: 'sent', email, devLink: url }
@@ -58,3 +59,11 @@ export async function signOut(): Promise<void> {
   await deleteSession()
   redirect('/')
 }
+
+async function linkOrigin(): Promise<string> {
+  if (process.env.NODE_ENV === 'production') return SITE_URL.replace(/\/$/, '')
+  const requestHeaders = await headers()
+  const host = requestHeaders.get('host') ?? 'localhost:3000'
+  return `${host.startsWith('localhost') ? 'http' : 'https'}://${host}`
+}
+

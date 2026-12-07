@@ -1,6 +1,17 @@
 import type { NextConfig } from 'next'
+import { CRAWLER_TOKENS } from './src/lib/crawlers'
+
+// Crawling is off (see src/app/robots.ts). Known crawlers asking for a page that may need a server
+// render are sent to /robots.txt instead, before any rendering. This is what blocks them on Fly
+// (one Node server); on Netlify the edge function in netlify/edge-functions/ answers them with a
+// 403 first. Next anchors `has` values, hence the surrounding `.*`; matching is case-sensitive.
+const CRAWLER_UA_HEADER = { type: 'header' as const, key: 'user-agent', value: `.*(?:${CRAWLER_TOKENS.join('|')}).*` }
+const CRAWLER_BLOCKED_PATHS = ['/book/:path*', '/u/:path*', '/search', '/sitemap.xml']
 
 const nextConfig: NextConfig = {
+  // A self-contained server (.next/standalone/server.js) for the Docker image Fly runs. Netlify's
+  // runtime builds standalone output too, so this doesn't change the Netlify build.
+  output: 'standalone',
   cacheComponents: true,
   partialPrefetching: true,
   // Bots on this list bypass the prerendered page and get a fresh, uncacheable server render on
@@ -27,6 +38,7 @@ const nextConfig: NextConfig = {
   // Routes from the 2025 app that no longer exist.
   async redirects() {
     return [
+      ...CRAWLER_BLOCKED_PATHS.map(source => ({ source, has: [CRAWLER_UA_HEADER], destination: '/robots.txt', permanent: false })),
       { source: '/community-favorites', destination: '/search?sort=community', permanent: true },
       // Filtered browse URLs moved to /search so /books and realm pages can stay static.
       ...['q', 'tag', 'sort', 'page'].flatMap(key => [

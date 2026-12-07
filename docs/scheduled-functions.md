@@ -1,5 +1,25 @@
 # Scheduled Functions Setup
 
+> **Status (Dec 2026): nothing runs on a schedule today.** This page describes the 2025 app in
+> `legacy/`. Its nightly `scheduled-populate` job was never ported to the rebuilt Next.js app: no
+> `netlify/functions` directory is deployed, and the live Netlify deploy has no scheduled function.
+> The job could not simply be revived. It scrapes Royal Road's HTML, which Cloudflare has blocked
+> since October 2026 (the RSS feeds still work), and it writes the old database schema.
+>
+> **On Fly.io**, a nightly job would run as a scheduled Machine using the app's own image, with no
+> always-on cost beyond the seconds it runs:
+>
+> ```sh
+> fly machine run registry.fly.io/litrpgacademy:<deployment-tag> \
+>   --schedule daily --region iad --vm-size shared-cpu-1x --vm-memory 512 \
+>   --entrypoint "node" --command "scripts/refresh-books.mjs"
+> ```
+>
+> `--schedule` takes `hourly`, `daily`, `weekly` or `monthly`. The machine reads the same Fly
+> secrets as the app. `scripts/refresh-books.mjs` does not exist yet: writing an RSS-based refresh
+> for the new schema is its own task.
+
+
 This document explains how the nightly database population is set up using Netlify Scheduled Functions.
 
 ## Overview

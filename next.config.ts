@@ -7,11 +7,11 @@ const nextConfig: NextConfig = {
   // every request, i.e. one Netlify function invocation per hit. Next's default list also has the
   // search crawlers (Bingbot, Yandex, Applebot, Baidu, AdsBot-Google, Google-InspectionTool, ...),
   // which walk all ~9k book pages; they now get the cached HTML like everyone else. Prerendered
-  // pages already carry their metadata in <head>; a book page's first, uncached render streams it,
-  // which crawlers that run JS handle and which later crawls get from the cached page.
+  // pages already carry their metadata in <head>. Book and profile pages outside the build stream
+  // it into <body> on an uncached render, so a crawler's first visit may miss it.
   // Link-preview bots stay: they only fetch when someone shares a link and need <head> tags then.
   htmlLimitedBots:
-    /Twitterbot|facebookexternalhit|facebookcatalog|LinkedInBot|Slackbot|Discordbot|WhatsApp|SkypeUriPreview|redditbot|vkShare|quora link preview|tumblr|bitlybot|TelegramBot|Pinterestbot/,
+    /Twitterbot|facebookexternalhit|facebookcatalog|LinkedInBot|Slackbot|Discordbot|WhatsApp|SkypeUriPreview|redditbot|vkShare|quora link preview|tumblr|bitlybot|TelegramBot|Pinterestbot|Mastodon|Bluesky|Cardyb|Iframely|Embedly|BingPreview/,
   images: {
     // Object form (not new URL(...)) so cover URLs with a ?time= cache-buster are allowed.
     remotePatterns: [

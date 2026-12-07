@@ -26,7 +26,6 @@ const BLOCKED_CRAWLERS = [
   'DataForSeoBot',
   'BLEXBot',
   'Barkrowler',
-  'PetalBot',
   'serpstatbot',
 ]
 

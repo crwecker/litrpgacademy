@@ -19,6 +19,11 @@ const nextConfig: NextConfig = {
       { protocol: 'https', hostname: 'm.media-amazon.com', pathname: '/images/**' },
     ],
   },
+  // Crawling is off for now (see src/app/robots.ts); this also drops pages already indexed.
+  // Remove to let search engines index the site again.
+  async headers() {
+    return [{ source: '/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex' }] }]
+  },
   // Routes from the 2025 app that no longer exist.
   async redirects() {
     return [

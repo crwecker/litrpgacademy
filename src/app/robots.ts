@@ -29,7 +29,13 @@ const BLOCKED_CRAWLERS = [
   'serpstatbot',
 ]
 
+// Crawling is switched off while the site is on Netlify's free plan: crawler traffic alone used up
+// the monthly function allowance (Dec 2026). next.config.ts also sends `X-Robots-Tag: noindex`.
+// To turn crawling back on, set this to true and remove that header.
+const CRAWLING_ENABLED = false
+
 export default function robots(): MetadataRoute.Robots {
+  if (!CRAWLING_ENABLED) return { rules: [{ userAgent: '*', disallow: '/' }] }
   return {
     rules: [
       { userAgent: '*', allow: '/', disallow: ['/search', '/signin', '/me', '/auth/'] },

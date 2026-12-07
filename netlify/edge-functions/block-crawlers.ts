@@ -10,68 +10,10 @@
 // Link-preview bots (Slack, Discord, X, Facebook, ...) and fetches a person asks an assistant
 // to make (ChatGPT-User, Claude-User, ...) are not on the list.
 //
+// The crawler list lives in src/lib/crawlers.ts; next.config.ts does the same job off Netlify.
 // To turn crawling back on, delete this file along with the steps in src/app/robots.ts.
 
-export const CRAWLER_UA = new RegExp(
-  [
-    // Search engines
-    'Googlebot',
-    'Google-InspectionTool',
-    'GoogleOther',
-    'Google-CloudVertexBot',
-    'Storebot-Google',
-    'bingbot',
-    'msnbot',
-    'adidxbot',
-    'Slurp',
-    'DuckDuckBot',
-    'Baiduspider',
-    'YandexBot',
-    'YandexImages',
-    'Yandex(?:Mobile)?Bot',
-    'Sogou',
-    'Applebot',
-    'PetalBot',
-    'SeznamBot',
-    'Yeti',
-    'Exabot',
-    'Qwantify',
-    'MojeekBot',
-    'ia_archiver',
-    // Ad crawlers
-    'AdsBot-Google',
-    'Mediapartners-Google',
-    // AI crawlers and scrapers
-    'GPTBot',
-    'OAI-SearchBot',
-    'ClaudeBot',
-    'Claude-Web',
-    'Claude-SearchBot',
-    'anthropic-ai',
-    'CCBot',
-    'PerplexityBot',
-    'Bytespider',
-    'Amazonbot',
-    'meta-externalagent',
-    'FacebookBot',
-    'Diffbot',
-    'Omgilibot',
-    'ImagesiftBot',
-    'cohere-ai',
-    'YouBot',
-    'Timpibot',
-    // SEO tools
-    'AhrefsBot',
-    'SemrushBot',
-    'MJ12bot',
-    'DotBot',
-    'DataForSeoBot',
-    'BLEXBot',
-    'Barkrowler',
-    'serpstatbot',
-  ].join('|'),
-  'i',
-)
+import { CRAWLER_UA } from '../../src/lib/crawlers.ts'
 
 export default function blockCrawlers(request: Request): Response | undefined {
   const userAgent = request.headers.get('user-agent') ?? ''

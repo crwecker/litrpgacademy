@@ -1,0 +1,15 @@
+.git
+.github
+.next
+.netlify
+.vercel
+node_modules
+legacy
+src/generated
+docs
+*.md
+.env*
+Dockerfile
+.dockerignore
+fly.toml
+tsconfig.tsbuildinfo

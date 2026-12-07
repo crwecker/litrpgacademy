@@ -38,7 +38,7 @@ export async function generateMetadata({ params }: PageProps<'/u/[username]'>): 
 
 function Cover({ book, size = 'w-16' }: { book: ShelfBook; size?: string }) {
   return (
-    <Link href={`/book/${encodeURIComponent(book.id)}`} title={`${book.title} by ${book.authorName}`} className={`${size} shrink-0 transition hover:-translate-y-0.5`}>
+    <Link prefetch={false} href={`/book/${encodeURIComponent(book.id)}`} title={`${book.title} by ${book.authorName}`} className={`${size} shrink-0 transition hover:-translate-y-0.5`}>
       <BookCover title={book.title} coverUrl={book.coverUrl} sizes='96px' />
     </Link>
   )
@@ -127,7 +127,7 @@ async function ProfileContent({ params }: { params: PageProps<'/u/[username]'>['
               <li key={entry.id} className='flex items-center gap-3 p-3'>
                 <span className='w-24 shrink-0 text-xs text-dim tabular-nums'>{dateFormat.format(entry.loggedOn)}</span>
                 <Cover book={entry.book} size='w-8' />
-                <Link href={`/book/${encodeURIComponent(entry.book.id)}`} className='min-w-0 flex-1 truncate text-sm hover:text-copper-hi'>
+                <Link prefetch={false} href={`/book/${encodeURIComponent(entry.book.id)}`} className='min-w-0 flex-1 truncate text-sm hover:text-copper-hi'>
                   {entry.book.title}
                 </Link>
                 <span className='shrink-0 text-xs text-mist'>{STATUS_LABELS[entry.status]}</span>
@@ -150,7 +150,7 @@ async function ProfileContent({ params }: { params: PageProps<'/u/[username]'>['
               <li key={review.id} className='flex gap-4 rounded-lg bg-panel/60 p-4'>
                 <Cover book={review.book} size='w-12' />
                 <div className='min-w-0'>
-                  <Link href={`/book/${encodeURIComponent(review.book.id)}`} className='font-semibold hover:text-copper-hi'>
+                  <Link prefetch={false} href={`/book/${encodeURIComponent(review.book.id)}`} className='font-semibold hover:text-copper-hi'>
                     {review.book.title}
                   </Link>
                   <p className='mt-1 text-sm leading-relaxed whitespace-pre-line text-parchment/90'>{review.text}</p>

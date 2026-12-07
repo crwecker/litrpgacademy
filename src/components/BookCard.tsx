@@ -7,7 +7,7 @@ const CARD_SIZES = '(min-width: 1280px) 180px, (min-width: 640px) 22vw, 45vw'
 
 export function BookCard({ book, priority }: { book: BookSummary; priority?: boolean }) {
   return (
-    <Link href={`/book/${encodeURIComponent(book.id)}`} className='group block'>
+    <Link href={`/book/${encodeURIComponent(book.id)}`} prefetch={false} className='group block'>
       <div className='transition-transform duration-200 group-hover:-translate-y-1'>
         <BookCover title={book.title} coverUrl={book.coverUrl} sizes={CARD_SIZES} priority={priority} />
       </div>

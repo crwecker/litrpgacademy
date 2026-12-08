@@ -204,7 +204,12 @@ function loadCatalog(): Promise<Catalog> {
       FROM "Book" b
       LEFT JOIN l ON l."bookId" = b.id
       LEFT JOIN c ON c."bookId" = b.id`
-    .then(rows => (catalog = buildCatalog(rows)))
+    .then(rows => {
+      catalog = buildCatalog(rows)
+      // fly/guard.cjs rejects /search URLs with unknown tags before rendering, using this set.
+      ;(globalThis as { __litrpgKnownTags?: Set<string> }).__litrpgKnownTags = catalog.tags
+      return catalog
+    })
     .catch(error => {
       catalogFailedAt = performance.now()
       throw error

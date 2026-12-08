@@ -28,10 +28,12 @@ swap_size_mb = 512
   processes = ['app']
 
   # Past these, Fly queues and then rejects requests instead of overloading the one machine.
+  # Kept low so a request flood is turned away at Fly's edge rather than held in node's memory
+  # (at 80, a scraper flood ran node out of memory, Dec 2026).
   [http_service.concurrency]
     type = 'requests'
-    soft_limit = 40
-    hard_limit = 80
+    soft_limit = 20
+    hard_limit = 40
 
   [[http_service.checks]]
     grace_period = '30s'

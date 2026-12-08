@@ -21,11 +21,14 @@ RUN --mount=type=secret,id=DATABASE_URL,required=true \
 
 FROM node:24-slim AS run
 WORKDIR /app
+# NODE_OPTIONS: Node sized its heap at ~230 MB on the 512 MB machine and crashed there under load.
+# 320 MB leaves room for the rest of the process, with fly.toml's swap as the cushion.
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
     UNOPTIMIZED_COVERS=1 \
     PORT=3000 \
-    HOSTNAME=0.0.0.0
+    HOSTNAME=0.0.0.0 \
+    NODE_OPTIONS=--max-old-space-size=320
 COPY --from=build --chown=node:node /app/.next/standalone ./
 COPY --from=build --chown=node:node /app/.next/static ./.next/static
 COPY --from=build --chown=node:node /app/public ./public

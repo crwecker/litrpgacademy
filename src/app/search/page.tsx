@@ -1,7 +1,8 @@
 import type { Metadata } from 'next'
+import { connection } from 'next/server'
 import { Suspense } from 'react'
-import { BookBrowser, BookGridSkeleton, parseBrowseParams } from '@/components/BookBrowser'
-import { getTopTags } from '@/lib/books'
+import { BookBrowser, BookGridSkeleton, MAX_TAGS, parseBrowseParams } from '@/components/BookBrowser'
+import { getKnownTags, getTopTags } from '@/lib/books'
 import { getRealm } from '@/lib/realms'
 
 // Every filter combination is its own URL, so keep this route out of search indexes.
@@ -12,6 +13,13 @@ export const metadata: Metadata = {
 
 async function Results({ searchParams }: { searchParams: PageProps<'/search'>['searchParams'] }) {
   const params = parseBrowseParams(await searchParams)
+  // The catalog load below is uncached IO; run it in the request-time stage, like other uncached reads.
+  await connection()
+  // Ignore tags no book has, so made-up tags can't mint new result pages.
+  if (params.tag?.length) {
+    const knownTags = await getKnownTags()
+    params.tag = params.tag.filter(tag => knownTags.has(tag)).slice(0, MAX_TAGS)
+  }
   const realm = params.realm ? getRealm(params.realm) : undefined
   const suggestedTags = realm ? realm.tags : (await getTopTags(20)).map(t => t.tag)
   return (

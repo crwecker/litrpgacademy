@@ -73,7 +73,10 @@ const COMMUNITY = Prisma.sql`
   WHERE tier IS NOT NULL
   GROUP BY "bookId"`
 
-type SummaryRow = Omit<BookSummary, 'communityScore'> & { community_score: number; total: number }
+type SummaryRow = Omit<BookSummary, 'communityScore'> & {
+  community_score: number
+  total: number
+}
 
 function toSummary(row: SummaryRow): BookSummary {
   return {
@@ -123,6 +126,130 @@ export async function searchBooks(query: BookQuery): Promise<{ books: BookSummar
   return { books: rows.map(toSummary), total: rows[0]?.total ?? 0 }
 }
 
+// /search runs from an in-memory copy of the catalog instead of a query per request. Every
+// q/tag/sort/page combination is its own URL, so a scraper walking them misses any cache, and the
+// per-search SQL (latest stats + community scores over every book) piled up until the server ran
+// out of memory (Dec 2026). Filtering ~9k rows in JS takes about a millisecond and needs no
+// database connection. The copy is reloaded every few minutes, one load at a time, and the old copy
+// keeps serving while it loads, so community rankings on /search can lag by up to CATALOG_TTL_MS.
+const CATALOG_TTL_MS = 5 * 60 * 1000
+// Times below use performance.now(): Next flags Date.now() in a render as an unstable value and
+// logs an error with a stack trace on every request.
+
+// After a failed load, wait this long before the next try, so a database outage doesn't keep one
+// of the few pool connections busy retrying.
+const CATALOG_RETRY_MS = 30 * 1000
+
+interface CatalogEntry {
+  summary: BookSummary
+  tags: string[]
+  ratingsCount: number | null
+  titleLower: string
+  authorLower: string
+}
+
+interface Catalog {
+  loadedAt: number
+  // The whole catalog once per sort order, sorted at load so a search only filters.
+  sorted: Record<SortKey, CatalogEntry[]>
+  tags: Set<string>
+}
+
+let catalog: Catalog | undefined
+let catalogLoad: Promise<Catalog> | undefined
+let catalogFailedAt = -Infinity
+
+type CatalogRow = Omit<SummaryRow, 'total'> & { ratings_count: number | null }
+
+const desc = (a: number | null, b: number | null) => (a === b ? 0 : a === null ? 1 : b === null ? -1 : b - a)
+const byId = (a: CatalogEntry, b: CatalogEntry) =>
+  a.summary.id < b.summary.id ? -1 : a.summary.id > b.summary.id ? 1 : 0
+const titleCollator = new Intl.Collator('en')
+
+// Same orderings as ORDER_BY (title uses English collation rather than the database's).
+const COMPARE: Record<SortKey, (a: CatalogEntry, b: CatalogEntry) => number> = {
+  popular: (a, b) => desc(a.summary.followers, b.summary.followers),
+  rating: (a, b) =>
+    Number((b.ratingsCount ?? 0) >= 50) - Number((a.ratingsCount ?? 0) >= 50) ||
+    desc(a.summary.rating, b.summary.rating),
+  community: (a, b) =>
+    b.summary.communityScore - a.summary.communityScore || desc(a.summary.followers, b.summary.followers),
+  pages: (a, b) => desc(a.summary.pages, b.summary.pages),
+  title: (a, b) => titleCollator.compare(a.summary.title, b.summary.title),
+}
+
+function buildCatalog(rows: CatalogRow[]): Catalog {
+  const entries: CatalogEntry[] = rows.map(row => ({
+    summary: toSummary({ ...row, total: 0 }),
+    tags: row.tags,
+    ratingsCount: row.ratings_count,
+    titleLower: row.title.toLowerCase(),
+    authorLower: row.authorName.toLowerCase(),
+  }))
+  const sorted = Object.fromEntries(
+    (Object.keys(SORTS) as SortKey[]).map(sort => [
+      sort,
+      [...entries].sort((a, b) => COMPARE[sort](a, b) || byId(a, b)),
+    ]),
+  ) as Record<SortKey, CatalogEntry[]>
+  return { loadedAt: performance.now(), sorted, tags: new Set(rows.flatMap(row => row.tags)) }
+}
+
+function loadCatalog(): Promise<Catalog> {
+  catalogLoad ??= db.$queryRaw<CatalogRow[]>`
+      WITH l AS (${LATEST_STATS}), c AS (${COMMUNITY})
+      SELECT b.id, b.title, b."authorName", b."coverUrl", b.tags, b.source::text AS source,
+             l.rating, l.followers, l.pages, l.ratings_count,
+             COALESCE(c.score, 0) AS community_score
+      FROM "Book" b
+      LEFT JOIN l ON l."bookId" = b.id
+      LEFT JOIN c ON c."bookId" = b.id`
+    .then(rows => (catalog = buildCatalog(rows)))
+    .catch(error => {
+      catalogFailedAt = performance.now()
+      throw error
+    })
+    .finally(() => {
+      catalogLoad = undefined
+    })
+  return catalogLoad
+}
+
+async function getCatalog(): Promise<Catalog> {
+  const now = performance.now()
+  if (!catalog) {
+    // Never loaded: after a failure, fail fast for a while instead of queueing another attempt
+    // per request.
+    if (!catalogLoad && now - catalogFailedAt < CATALOG_RETRY_MS) throw new Error('Book catalog unavailable')
+    return loadCatalog()
+  }
+  if (now - catalog.loadedAt > CATALOG_TTL_MS && now - catalogFailedAt > CATALOG_RETRY_MS) {
+    loadCatalog().catch(() => {}) // refresh in the background; the old copy serves meanwhile
+  }
+  return catalog
+}
+
+// Every tag that appears in the catalog, for dropping made-up tags from search URLs.
+export async function getKnownTags(): Promise<Set<string>> {
+  return (await getCatalog()).tags
+}
+
+// Uncached on purpose: the arguments come straight from the URL, so 'use cache' would add an
+// entry per combination. Call it only from dynamic renders (/search).
+export async function searchCatalog(query: BookQuery): Promise<{ books: BookSummary[]; total: number }> {
+  const { q, tags = [], anyTags = [], sort = 'popular', page = 1 } = query
+  const needle = q?.trim().toLowerCase()
+  const { sorted } = await getCatalog()
+  const matches = sorted[sort].filter(
+    book =>
+      (!needle || book.titleLower.includes(needle) || book.authorLower.includes(needle)) &&
+      tags.every(tag => book.tags.includes(tag)) &&
+      (!anyTags.length || anyTags.some(tag => book.tags.includes(tag))),
+  )
+  const offset = (Math.max(1, page) - 1) * PAGE_SIZE
+  return { books: matches.slice(offset, offset + PAGE_SIZE).map(book => book.summary), total: matches.length }
+}
+
 // Books the community has ranked, best first. Falls back to nothing when no one has ranked yet.
 export async function getCommunityFavorites(limit = 12): Promise<BookSummary[]> {
   'use cache'
@@ -155,7 +282,13 @@ export interface BookDetail extends BookSummary {
   views: number | null
   favorites: number | null
   ratingsCount: number | null
-  scores: { overall: number; style: number; story: number; grammar: number; character: number } | null
+  scores: {
+    overall: number
+    style: number
+    story: number
+    grammar: number
+    character: number
+  } | null
   statsUpdatedAt: Date | null
   contributors: { name: string; role: string; url: string | null }[]
   tierCounts: Partial<Record<Tier, number>>
@@ -182,7 +315,11 @@ export async function getBook(id: string): Promise<BookDetail | null> {
   if (!book) return null
 
   const [tierRows, readerCount] = await Promise.all([
-    db.bookTier.groupBy({ by: ['tier'], where: { bookId: id, tier: { not: null } }, _count: true }),
+    db.bookTier.groupBy({
+      by: ['tier'],
+      where: { bookId: id, tier: { not: null } },
+      _count: true,
+    }),
     db.bookTier.count({ where: { bookId: id } }),
   ])
   const tierCounts: Partial<Record<Tier, number>> = {}

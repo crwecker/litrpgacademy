@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { PAGE_SIZE, SORTS, searchBooks, type BookQuery, type SortKey } from '@/lib/books'
+import { PAGE_SIZE, SORTS, searchBooks, searchCatalog, type BookQuery, type SortKey } from '@/lib/books'
 import { getRealm } from '@/lib/realms'
 import { BookGrid } from './BookCard'
 
@@ -17,14 +17,21 @@ export interface BrowseParams {
 
 type SearchParamValue = string | string[] | undefined
 
+// Tag filters combine with AND, so more than a few rarely match anything, and each extra one
+// multiplies the URLs a scraper can walk.
+export const MAX_TAGS = 3
+
 export function parseBrowseParams(raw: Record<string, SearchParamValue>): BrowseParams {
   const first = (value: SearchParamValue) => (Array.isArray(value) ? value[0] : value)
   const sort = first(raw.sort)
   const page = Number(first(raw.page))
-  const tag = raw.tag === undefined ? [] : Array.isArray(raw.tag) ? raw.tag : [raw.tag]
+  const rawTags = raw.tag === undefined ? [] : Array.isArray(raw.tag) ? raw.tag : [raw.tag]
+  // One URL per tag set: drop duplicates and junk, and sort. /search then drops unknown tags and
+  // keeps MAX_TAGS; BookBrowser enforces the cap too.
+  const tag = [...new Set(rawTags.slice(0, 20).filter(t => t && t.length <= 60))].sort()
   return {
     q: first(raw.q)?.slice(0, 100) || undefined,
-    tag: tag.slice(0, 5),
+    tag,
     sort: sort && sort in SORTS ? (sort as SortKey) : undefined,
     page: Number.isInteger(page) && page > 1 ? Math.min(page, 400) : undefined,
     realm: getRealm(first(raw.realm) ?? '')?.slug,
@@ -52,16 +59,19 @@ interface BookBrowserProps {
 export async function BookBrowser({ params, suggestedTags }: BookBrowserProps) {
   const query: BookQuery = {
     q: params.q,
-    tags: params.tag,
+    tags: params.tag?.slice(0, MAX_TAGS),
     anyTags: params.realm ? getRealm(params.realm)?.tags : undefined,
     sort: params.sort,
     page: params.page,
   }
-  const { books, total } = await searchBooks(query)
+  // /books and realm pages (no filters) are prerendered from the cached query; anything with a
+  // filter, sort or page is a /search render and runs against the in-memory catalog, uncached.
+  const fixedView = !params.q && !params.tag?.length && !params.sort && !params.page
+  const { books, total } = await (fixedView ? searchBooks(query) : searchCatalog(query))
   const page = params.page ?? 1
   const pageCount = Math.ceil(total / PAGE_SIZE)
   const activeSort = params.sort ?? 'popular'
-  const activeTags = params.tag ?? []
+  const activeTags = params.tag?.slice(0, MAX_TAGS) ?? []
 
   return (
     <div>
@@ -87,7 +97,11 @@ export async function BookBrowser({ params, suggestedTags }: BookBrowserProps) {
           <Link
             key={tag}
             {...facetLink}
-            href={browseHref({ ...params, tag: activeTags.filter(t => t !== tag), page: undefined })}
+            href={browseHref({
+              ...params,
+              tag: activeTags.filter(t => t !== tag),
+              page: undefined,
+            })}
             className='rounded-full border border-copper bg-copper/15 px-3 py-1 text-sm text-copper-hi'
             aria-label={`Remove tag ${tag}`}
           >
@@ -95,12 +109,16 @@ export async function BookBrowser({ params, suggestedTags }: BookBrowserProps) {
           </Link>
         ))}
         {suggestedTags
-          .filter(tag => !activeTags.includes(tag))
+          .filter(tag => activeTags.length < MAX_TAGS && !activeTags.includes(tag))
           .map(tag => (
             <Link
               key={tag}
               {...facetLink}
-            href={browseHref({ ...params, tag: [...activeTags, tag], page: undefined })}
+              href={browseHref({
+                ...params,
+                tag: [...activeTags, tag],
+                page: undefined,
+              })}
               className='rounded-full border border-line px-3 py-1 text-sm text-mist hover:border-copper hover:text-parchment'
             >
               {tag}
@@ -129,8 +147,11 @@ export async function BookBrowser({ params, suggestedTags }: BookBrowserProps) {
       {pageCount > 1 && (
         <nav className='mt-10 flex items-center justify-center gap-3 text-sm' aria-label='Pagination'>
           {page > 1 && (
-            <Link {...facetLink}
-            href={browseHref({ ...params, page: page - 1 })} className='rounded-md bg-panel px-4 py-2 hover:bg-panel-hi'>
+            <Link
+              {...facetLink}
+              href={browseHref({ ...params, page: page - 1 })}
+              className='rounded-md bg-panel px-4 py-2 hover:bg-panel-hi'
+            >
               ← Previous
             </Link>
           )}
@@ -138,8 +159,11 @@ export async function BookBrowser({ params, suggestedTags }: BookBrowserProps) {
             Page {page} of {pageCount}
           </span>
           {page < pageCount && (
-            <Link {...facetLink}
-            href={browseHref({ ...params, page: page + 1 })} className='rounded-md bg-panel px-4 py-2 hover:bg-panel-hi'>
+            <Link
+              {...facetLink}
+              href={browseHref({ ...params, page: page + 1 })}
+              className='rounded-md bg-panel px-4 py-2 hover:bg-panel-hi'
+            >
               Next →
             </Link>
           )}

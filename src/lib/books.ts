@@ -133,6 +133,8 @@ export async function searchBooks(query: BookQuery): Promise<{ books: BookSummar
 // database connection. The copy is reloaded every few minutes, one load at a time, and the old copy
 // keeps serving while it loads, so community rankings on /search can lag by up to CATALOG_TTL_MS.
 const CATALOG_TTL_MS = 5 * 60 * 1000
+// Times below use performance.now(): Next flags Date.now() in a render as an unstable value and
+// logs an error with a stack trace on every request.
 
 // After a failed load, wait this long before the next try, so a database outage doesn't keep one
 // of the few pool connections busy retrying.
@@ -155,7 +157,7 @@ interface Catalog {
 
 let catalog: Catalog | undefined
 let catalogLoad: Promise<Catalog> | undefined
-let catalogFailedAt = 0
+let catalogFailedAt = -Infinity
 
 type CatalogRow = Omit<SummaryRow, 'total'> & { ratings_count: number | null }
 
@@ -190,7 +192,7 @@ function buildCatalog(rows: CatalogRow[]): Catalog {
       [...entries].sort((a, b) => COMPARE[sort](a, b) || byId(a, b)),
     ]),
   ) as Record<SortKey, CatalogEntry[]>
-  return { loadedAt: Date.now(), sorted, tags: new Set(rows.flatMap(row => row.tags)) }
+  return { loadedAt: performance.now(), sorted, tags: new Set(rows.flatMap(row => row.tags)) }
 }
 
 function loadCatalog(): Promise<Catalog> {
@@ -204,7 +206,7 @@ function loadCatalog(): Promise<Catalog> {
       LEFT JOIN c ON c."bookId" = b.id`
     .then(rows => (catalog = buildCatalog(rows)))
     .catch(error => {
-      catalogFailedAt = Date.now()
+      catalogFailedAt = performance.now()
       throw error
     })
     .finally(() => {
@@ -215,7 +217,7 @@ function loadCatalog(): Promise<Catalog> {
 
 async function getCatalog(): Promise<Catalog> {
   if (!catalog) return loadCatalog()
-  const now = Date.now()
+  const now = performance.now()
   if (now - catalog.loadedAt > CATALOG_TTL_MS && now - catalogFailedAt > CATALOG_RETRY_MS) {
     loadCatalog().catch(() => {}) // refresh in the background; the old copy serves meanwhile
   }

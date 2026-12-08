@@ -26,8 +26,9 @@ export function parseBrowseParams(raw: Record<string, SearchParamValue>): Browse
   const sort = first(raw.sort)
   const page = Number(first(raw.page))
   const rawTags = raw.tag === undefined ? [] : Array.isArray(raw.tag) ? raw.tag : [raw.tag]
-  // One URL per tag set: drop duplicates and junk, sort, and keep the first few.
-  const tag = [...new Set(rawTags.slice(0, 20).filter(t => t && t.length <= 60))].sort().slice(0, MAX_TAGS)
+  // One URL per tag set: drop duplicates and junk, and sort. /search then drops unknown tags and
+  // keeps MAX_TAGS; BookBrowser enforces the cap too.
+  const tag = [...new Set(rawTags.slice(0, 20).filter(t => t && t.length <= 60))].sort()
   return {
     q: first(raw.q)?.slice(0, 100) || undefined,
     tag,
@@ -58,7 +59,7 @@ interface BookBrowserProps {
 export async function BookBrowser({ params, suggestedTags }: BookBrowserProps) {
   const query: BookQuery = {
     q: params.q,
-    tags: params.tag,
+    tags: params.tag?.slice(0, MAX_TAGS),
     anyTags: params.realm ? getRealm(params.realm)?.tags : undefined,
     sort: params.sort,
     page: params.page,
@@ -70,7 +71,7 @@ export async function BookBrowser({ params, suggestedTags }: BookBrowserProps) {
   const page = params.page ?? 1
   const pageCount = Math.ceil(total / PAGE_SIZE)
   const activeSort = params.sort ?? 'popular'
-  const activeTags = params.tag ?? []
+  const activeTags = params.tag?.slice(0, MAX_TAGS) ?? []
 
   return (
     <div>

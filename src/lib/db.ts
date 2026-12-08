@@ -14,9 +14,11 @@ function createClient() {
     adapter: new PrismaPg({
       connectionString: url,
       max: 5,
-      // Fail a query that can't get a connection within 5s instead of queueing it indefinitely:
-      // under a request flood the queue kept every waiting render in memory until node crashed.
-      connectionTimeoutMillis: 5000,
+      // When serving, fail a query that can't get a connection within 10s instead of queueing it
+      // indefinitely: under a request flood the queue kept every waiting render in memory until
+      // node crashed. pg counts time spent waiting for a free pool slot too, so the build (which
+      // prerenders many pages over a few connections) keeps waiting as long as it needs.
+      connectionTimeoutMillis: process.env.NEXT_PHASE === 'phase-production-build' ? 0 : 10_000,
     }),
   })
 }

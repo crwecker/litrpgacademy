@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
-import { BookBrowser, BookGridSkeleton, parseBrowseParams } from '@/components/BookBrowser'
+import { BookBrowser, BookGridSkeleton, MAX_TAGS, parseBrowseParams } from '@/components/BookBrowser'
 import { getKnownTags, getTopTags } from '@/lib/books'
 import { getRealm } from '@/lib/realms'
 
@@ -15,7 +15,7 @@ async function Results({ searchParams }: { searchParams: PageProps<'/search'>['s
   // Ignore tags no book has, so made-up tags can't mint new result pages.
   if (params.tag?.length) {
     const knownTags = await getKnownTags()
-    params.tag = params.tag.filter(tag => knownTags.has(tag))
+    params.tag = params.tag.filter(tag => knownTags.has(tag)).slice(0, MAX_TAGS)
   }
   const realm = params.realm ? getRealm(params.realm) : undefined
   const suggestedTags = realm ? realm.tags : (await getTopTags(20)).map(t => t.tag)

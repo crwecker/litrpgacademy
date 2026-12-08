@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { connection } from 'next/server'
 import { Suspense } from 'react'
 import { BookBrowser, BookGridSkeleton, MAX_TAGS, parseBrowseParams } from '@/components/BookBrowser'
 import { getKnownTags, getTopTags } from '@/lib/books'
@@ -12,6 +13,8 @@ export const metadata: Metadata = {
 
 async function Results({ searchParams }: { searchParams: PageProps<'/search'>['searchParams'] }) {
   const params = parseBrowseParams(await searchParams)
+  // The catalog load below is uncached IO; run it in the request-time stage, like other uncached reads.
+  await connection()
   // Ignore tags no book has, so made-up tags can't mint new result pages.
   if (params.tag?.length) {
     const knownTags = await getKnownTags()

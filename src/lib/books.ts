@@ -216,8 +216,13 @@ function loadCatalog(): Promise<Catalog> {
 }
 
 async function getCatalog(): Promise<Catalog> {
-  if (!catalog) return loadCatalog()
   const now = performance.now()
+  if (!catalog) {
+    // Never loaded: after a failure, fail fast for a while instead of queueing another attempt
+    // per request.
+    if (!catalogLoad && now - catalogFailedAt < CATALOG_RETRY_MS) throw new Error('Book catalog unavailable')
+    return loadCatalog()
+  }
   if (now - catalog.loadedAt > CATALOG_TTL_MS && now - catalogFailedAt > CATALOG_RETRY_MS) {
     loadCatalog().catch(() => {}) // refresh in the background; the old copy serves meanwhile
   }

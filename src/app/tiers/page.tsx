@@ -56,6 +56,16 @@ export default async function TiersPage() {
           <h2 className='font-serif text-xl font-bold'>Imported tier lists</h2>
           <p className='mt-1 max-w-3xl text-sm text-mist'>
             Shared publicly on r/litrpg by their authors and imported once, with thanks.
+            {sources[0].collectedFrom && (
+              <>
+                {' '}
+                They were gathered, and converted to one S-to-F scale, for{' '}
+                <a href={sources[0].collectedFrom} target='_blank' rel='noopener nofollow' className='text-copper hover:text-copper-hi'>
+                  100 Combined r/litrpg Tier Lists
+                </a>{' '}
+                by u/jacmusl.
+              </>
+            )}
           </p>
           <ul className='mt-4 grid gap-x-8 gap-y-1 text-sm sm:grid-cols-2 lg:grid-cols-3'>
             {sources.map(source => (

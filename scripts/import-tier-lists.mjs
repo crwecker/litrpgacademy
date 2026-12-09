@@ -22,7 +22,8 @@
 //               match). Used for abbreviations (HWFWM), series whose catalog entry is a first
 //               book (Cradle), and titles a fan work in the catalog would otherwise capture.
 //   exact       normalized title equals a catalog title.
-//   main-title  the parts before a subtitle (":" or " - ") or a series note "(X Book 1)" match.
+//   main-title  one title, minus its subtitle (":" or " - ") or as the series in "(X Book 1)",
+//               equals the other title in full.
 //   fuzzy       edit-distance similarity >= 0.92 to one catalog title, and every other title
 //               scores at least 0.05 lower.
 // When a rule finds several books, the list's author (if given) narrows them; failing that, one
@@ -126,7 +127,9 @@ export function buildMatcher(books, aliases) {
     }
     const steps = [
       ['exact', byTitle.get(norm) ?? []],
-      ['main-title', [norm, ...mainTitles(rawTitle)].flatMap(form => [...(byMain.get(form) ?? []), ...(byTitle.get(form) ?? [])])],
+      // One side's full title equals the other's short form. Two short forms are never compared:
+      // "Reborn: Apocalypse" and "Reborn: Wolf Man" are different books.
+      ['main-title', [...(byMain.get(norm) ?? []), ...mainTitles(rawTitle).flatMap(form => byTitle.get(form) ?? [])]],
     ]
     let ambiguous
     for (const [method, candidates] of steps) {
@@ -238,13 +241,20 @@ async function main() {
       )
       const listId = rows[0].id
       await client.query('DELETE FROM "ExternalTierEntry" WHERE "listId" = $1', [listId])
-      for (const e of entries) {
-        await client.query(
-          `INSERT INTO "ExternalTierEntry" (id, "listId", "rawTitle", "rawAuthor", "tierIndex", "bookId", "matchMethod")
-           VALUES (gen_random_uuid()::text, $1, $2, $3, $4, $5, $6)`,
-          [listId, e.rawTitle, e.rawAuthor, e.tierIndex, e.bookId, e.method],
-        )
-      }
+      // One statement per list: a round trip per entry takes minutes against a remote database.
+      await client.query(
+        `INSERT INTO "ExternalTierEntry" (id, "listId", "rawTitle", "rawAuthor", "tierIndex", "bookId", "matchMethod")
+         SELECT gen_random_uuid()::text, $1, t, a, i, b, m
+         FROM unnest($2::text[], $3::text[], $4::int[], $5::text[], $6::text[]) AS e(t, a, i, b, m)`,
+        [
+          listId,
+          entries.map(e => e.rawTitle),
+          entries.map(e => e.rawAuthor),
+          entries.map(e => e.tierIndex),
+          entries.map(e => e.bookId),
+          entries.map(e => e.method),
+        ],
+      )
     }
     await client.query('COMMIT')
     console.log(`Imported ${lists.length} lists and ${entryCount} entries. Deploy (or revalidate the 'tier-lists' tag) to show them.`)

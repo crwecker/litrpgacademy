@@ -10,6 +10,12 @@ const TIER_COLORS: Record<CombinedTier, string> = {
   D: 'bg-tier-d',
 }
 
+// Royal Road titles carry notes like "[Book 6 STUBBED]" or "(stubbed)"; drop them in the small
+// caption. The full title stays in the tooltip.
+function shortTitle(title: string): string {
+  return title.replace(/\s*(\[[^\]]*\]|\([^)]*\))/g, '').trim() || title
+}
+
 export function sourceLabel(book: Pick<CombinedBook, 'lists' | 'externalLists' | 'readers'>): string {
   const parts = [
     book.externalLists && `${book.externalLists} Reddit ${book.externalLists === 1 ? 'list' : 'lists'}`,
@@ -43,7 +49,7 @@ export function CombinedTierList({ data, limit }: { data: TierListData; limit?: 
                   <div className='transition-transform duration-200 group-hover:-translate-y-1'>
                     <BookCover title={book.title} coverUrl={book.coverUrl} sizes='80px' />
                   </div>
-                  <p className='mt-1 line-clamp-2 text-[11px] leading-tight font-semibold group-hover:text-copper-hi'>{book.title}</p>
+                  <p className='mt-1 line-clamp-2 text-[11px] leading-tight font-semibold group-hover:text-copper-hi'>{shortTitle(book.title)}</p>
                   <p className='text-[10px] text-dim tabular-nums'>
                     {book.lists} {book.lists === 1 ? 'list' : 'lists'}
                   </p>

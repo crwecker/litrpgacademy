@@ -20,7 +20,7 @@ import { db } from './db'
 // 4. Shrinkage. A book's score is its average pulled toward the average of all placements, with
 //    the weight of PRIOR_LISTS lists: (sum + PRIOR_LISTS * prior) / (lists + PRIOR_LISTS). A book
 //    ranked S on 4 lists then sits below one ranked S on 40, and a single harsh or generous list
-//    moves a rarely ranked book less.
+//    moves a rarely ranked book less. (The source post itself only placed series on 10+ lists.)
 // 5. Buckets. Placed books are sorted by that score and cut by rank: the top 10% are S, then 20% A,
 //    30% B, 25% C and 15% D. Cutting by rank rather than by fixed scores keeps the shape of a tier
 //    list whatever the lists' grading habits.
@@ -30,8 +30,8 @@ import { db } from './db'
 // script's data only changes when it is re-run (followed by a deploy). The homepage that shows it
 // is prerendered.
 
-export const MIN_LISTS = 3
-export const PRIOR_LISTS = 3
+export const MIN_LISTS = 5
+export const PRIOR_LISTS = 10
 export const COMBINED_TIERS = ['S', 'A', 'B', 'C', 'D'] as const
 export type CombinedTier = (typeof COMBINED_TIERS)[number]
 // Share of placed books per tier, best first; adds up to 1.

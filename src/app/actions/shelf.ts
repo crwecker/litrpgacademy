@@ -45,10 +45,10 @@ export async function setReadingStatus(bookId: string, status: ReadingStatus | n
   if (status !== null && !STATUSES.includes(status)) return { ok: false, error: 'Unknown status.' }
 
   const key = { userId_bookId: { userId, bookId } }
+  const existing = await db.bookTier.findUnique({ where: key, select: { readingStatus: true, tier: true } })
   if (status === null) {
     await db.bookTier.deleteMany({ where: { userId, bookId } })
   } else {
-    const existing = await db.bookTier.findUnique({ where: key, select: { readingStatus: true, tier: true } })
     // Want-to-read books aren't ranked yet, so moving there clears the tier.
     const tier = status === 'WANT_TO_READ' ? null : (existing?.tier ?? null)
     await db.bookTier.upsert({
@@ -61,6 +61,8 @@ export async function setReadingStatus(bookId: string, status: ReadingStatus | n
     }
   }
   refresh(userId, bookId)
+  // Removing the book or moving it to want-to-read drops its ranking from community lists.
+  if (existing?.tier && (status === null || status === 'WANT_TO_READ')) revalidateTag('community', 'max')
   return { ok: true }
 }
 

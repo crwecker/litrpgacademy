@@ -6,9 +6,10 @@
 //   node scripts/import-tier-lists.mjs [--data prisma/data/reddit-litrpg-tier-lists.json]
 //                                      [--dry-run] [--report path.json] [--prod]
 //
-// Reads DATABASE_URL (from the environment or .env). Refuses to write to the database named by
-// PROD_DATABASE_URL unless --prod is given. Re-running is safe: each list is keyed by its `key`
-// and its entries are replaced. With --dry-run it only matches and reports.
+// Reads DATABASE_URL (from the environment or .env). Writes only with --prod when DATABASE_URL is
+// the PROD_DATABASE_URL endpoint, or when PROD_DATABASE_URL is unset. Re-running is safe: lists are
+// keyed by `key`, their entries replaced, and lists of the same source missing from the file are
+// deleted. With --dry-run it only matches and reports. The site shows new data after a deploy.
 //
 // Data file format (JSON):
 //   { "collectedFrom": "<post that gathered the lists>", "source": "reddit",
@@ -159,11 +160,15 @@ async function main() {
   const url = process.env.DATABASE_URL
   if (!url) throw new Error('DATABASE_URL is not set')
   const host = new URL(url).hostname
-  const prodHost = process.env.PROD_DATABASE_URL && new URL(process.env.PROD_DATABASE_URL).hostname
-  if (host === prodHost && !args.prod && !args['dry-run']) {
-    throw new Error(`DATABASE_URL points at production (${host}). Pass --prod to import there.`)
+  // Neon serves one endpoint as ep-x-pooler.<region> and ep-x.<region>: compare the endpoint.
+  const endpoint = hostname => hostname.split('.')[0].replace(/-pooler$/, '')
+  const prodUrl = process.env.PROD_DATABASE_URL
+  const isProd = prodUrl ? endpoint(new URL(prodUrl).hostname) === endpoint(host) : undefined
+  if (!args['dry-run'] && !args.prod) {
+    if (isProd) throw new Error(`DATABASE_URL points at production (${host}). Pass --prod to import there.`)
+    if (isProd === undefined) throw new Error('PROD_DATABASE_URL is not set, so production cannot be ruled out. Set it, or pass --prod.')
   }
-  console.log(`Database: ${host}${host === prodHost ? ' (production)' : ''}${args['dry-run'] ? ', dry run' : ''}`)
+  console.log(`Database: ${host}${isProd ? ' (production)' : ''}${args['dry-run'] ? ', dry run' : ''}`)
 
   const data = JSON.parse(readFileSync(args.data, 'utf8'))
   const aliasFile = JSON.parse(readFileSync(args.aliases, 'utf8'))
@@ -185,13 +190,17 @@ async function main() {
     let entryCount = 0
     for (const list of data.lists) {
       const entries = []
-      const seen = new Set()
+      const seen = new Map()
       for (const entry of list.entries) {
         const tierIndex = list.tiers.indexOf(entry.tier)
         if (tierIndex < 0) throw new Error(`${list.key}: "${entry.title}" has unknown tier "${entry.tier}"`)
         const rawTitle = entry.title.trim()
-        if (seen.has(rawTitle)) continue // the same title twice in one list: keep the first (higher) placement
-        seen.add(rawTitle)
+        // The same title twice in one list keeps its best (lowest-index) tier.
+        const previous = seen.get(rawTitle)
+        if (previous) {
+          previous.tierIndex = Math.min(previous.tierIndex, tierIndex)
+          continue
+        }
         const result = match(rawTitle, entry.author)
         const method = result.book ? result.method : result.ambiguous ? 'ambiguous' : 'none'
         methods[method] = (methods[method] ?? 0) + 1
@@ -201,7 +210,9 @@ async function main() {
           row.lists += 1
           unmatched.set(key, row)
         }
-        entries.push({ rawTitle, rawAuthor: entry.author ?? null, tierIndex, bookId: result.book?.id ?? null, method: result.book ? method : null, matchedTitle: result.book?.title })
+        const row = { rawTitle, rawAuthor: entry.author ?? null, tierIndex, bookId: result.book?.id ?? null, method: result.book ? method : null, matchedTitle: result.book?.title }
+        seen.set(rawTitle, row)
+        entries.push(row)
       }
       entryCount += entries.length
       lists.push({ list, entries })
@@ -230,6 +241,12 @@ async function main() {
 
     if (args['dry-run']) return
     await client.query('BEGIN')
+    // Lists of this source that are no longer in the data file (e.g. a changed key) go, entries too.
+    const removed = await client.query('DELETE FROM "ExternalTierList" WHERE source = $1 AND NOT ("sourceKey" = ANY($2))', [
+      data.source,
+      data.lists.map(list => list.key),
+    ])
+    if (removed.rowCount) console.log(`Removed ${removed.rowCount} lists no longer in ${args.data}`)
     for (const { list, entries } of lists) {
       const { rows } = await client.query(
         `INSERT INTO "ExternalTierList" (id, "sourceKey", source, title, author, url, "collectedFrom", tiers, "publishedAt")
@@ -257,7 +274,7 @@ async function main() {
       )
     }
     await client.query('COMMIT')
-    console.log(`Imported ${lists.length} lists and ${entryCount} entries. Deploy (or revalidate the 'tier-lists' tag) to show them.`)
+    console.log(`Imported ${lists.length} lists and ${entryCount} entries. Deploy to show them.`)
   } catch (error) {
     await client.query('ROLLBACK').catch(() => {})
     throw error

@@ -17,7 +17,7 @@ export default async function TiersPage() {
       <h1 className='font-serif text-3xl font-bold'>The combined tier list</h1>
       <p className='mt-2 max-w-3xl text-mist'>
         {data.placedBooks} books placed from {data.externalLists} imported tier lists and {data.readers}{' '}
-        {data.readers === 1 ? 'reader' : 'readers'} on this site. Hover a cover to see where its rank comes from.
+        {data.readers === 1 ? 'reader' : 'readers'} on this site. Under each cover is the number of lists that ranked it; the tooltip splits them into Reddit lists and readers here.
       </p>
 
       <div className='mt-6'>

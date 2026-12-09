@@ -28,7 +28,7 @@ export function sourceLabel(book: Pick<CombinedBook, 'lists' | 'externalLists' |
 export function CombinedTierList({ data, limit }: { data: TierListData; limit?: number }) {
   return (
     <ol className='space-y-2'>
-      {data.tiers.map(({ tier, books }) => {
+      {data.tiers.filter(({ books }) => books.length).map(({ tier, books }) => {
         const shown = limit ? books.slice(0, limit) : books
         return (
           <li key={tier} className='flex gap-3 rounded-xl border border-line bg-panel/60 p-2'>
@@ -50,9 +50,10 @@ export function CombinedTierList({ data, limit }: { data: TierListData; limit?: 
                     <BookCover title={book.title} coverUrl={book.coverUrl} sizes='80px' />
                   </div>
                   <p className='mt-1 line-clamp-2 text-[11px] leading-tight font-semibold group-hover:text-copper-hi'>{shortTitle(book.title)}</p>
-                  <p className='text-[10px] text-dim tabular-nums'>
+                  <p className='text-[10px] text-dim tabular-nums' aria-hidden>
                     {book.lists} {book.lists === 1 ? 'list' : 'lists'}
                   </p>
+                  <span className='sr-only'>. {sourceLabel(book)}</span>
                 </Link>
               ))}
               {limit && books.length > limit && (

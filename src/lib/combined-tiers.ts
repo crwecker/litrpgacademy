@@ -26,9 +26,9 @@ import { db } from './db'
 //    list whatever the lists' grading habits.
 //
 // Cost. This runs inside 'use cache' and is computed once per revalidation, never per request:
-// ranking a book calls revalidateTag('community') (src/app/actions/shelf.ts), and the import
-// script's data only changes when it is re-run (followed by a deploy). The homepage that shows it
-// is prerendered.
+// ranking, unranking or removing a book calls revalidateTag('community') (src/app/actions/shelf.ts),
+// and the imported data only changes when the import is re-run, followed by a deploy. The pages
+// that show it are prerendered.
 
 export const MIN_LISTS = 5
 export const PRIOR_LISTS = 10
@@ -112,7 +112,8 @@ export function combine(placements: Placement[]): Record<CombinedTier, Scored[]>
   let share = 0
   for (const tier of COMBINED_TIERS) {
     share += TIER_SHARES[tier]
-    const end = tier === 'D' ? placed.length : Math.round(placed.length * share)
+    // At least one S book once anything is placed, so a short list still starts at S.
+    const end = tier === 'D' ? placed.length : Math.max(start, tier === 'S' ? 1 : 0, Math.round(placed.length * share))
     result[tier] = placed.slice(start, end)
     start = end
   }
@@ -181,7 +182,8 @@ export interface TierListSource {
 // The imported lists, for attribution.
 export async function getTierListSources(): Promise<TierListSource[]> {
   'use cache'
-  cacheLife('max')
+  // Imported lists change only with a re-import and deploy; 'days' matches the tier list itself.
+  cacheLife('days')
   cacheTag('tier-lists')
   const lists = await db.externalTierList.findMany({
     orderBy: [{ publishedAt: 'asc' }, { title: 'asc' }],

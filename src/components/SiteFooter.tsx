@@ -8,7 +8,7 @@ export function SiteFooter() {
       <div className='mx-auto grid max-w-7xl gap-8 px-4 py-10 text-sm text-mist sm:grid-cols-3 sm:px-6'>
         <div>
           <p className='font-serif text-base font-bold text-parchment'>LitRPG Academy</p>
-          <p className='mt-2'>Read. Rank. Level up. A home for finding your next LitRPG, progression, and cultivation read.</p>
+          <p className='mt-2'>Find your next read and help others find theirs: LitRPG, progression, and cultivation, ranked by readers.</p>
         </div>
         <div>
           <p className='font-semibold text-parchment'>Realms</p>

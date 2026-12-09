@@ -1,0 +1,14 @@
+{
+  "_comment": "Titles as written in tier lists (matched after normalization) -> Book.id, or null to leave unmatched. Read by scripts/import-tier-lists.mjs.",
+  "aliases": {
+    "HWFWM": "he-who-fights-with-monsters",
+    "He Who Fights With Monsters": "he-who-fights-with-monsters",
+    "DCC": "asin-B08BKGYQXW",
+    "Dungeon Crawler Carl": "asin-B08BKGYQXW",
+    "Cradle": "asin-B01H1CYBS6",
+    "DotF": "defiance-of-the-fall",
+    "MoL": "mother-of-learning",
+    "Mother of Learning": "mother-of-learning",
+    "Primal Hunter": "the-primal-hunter"
+  }
+}

@@ -1,12 +1,15 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { BookShelf } from '@/components/BookCard'
+import { CombinedTierList } from '@/components/CombinedTierList'
 import { getCommunityFavorites, searchBooks } from '@/lib/books'
+import { getCombinedTierList } from '@/lib/combined-tiers'
 import { REALMS } from '@/lib/realms'
 import { WRITINATOR_URL } from '@/lib/site'
 
 export default async function HomePage() {
-  const [favorites, popular, topRated, gamelit] = await Promise.all([
+  const [tierList, favorites, popular, topRated, gamelit] = await Promise.all([
+    getCombinedTierList(),
     getCommunityFavorites(),
     searchBooks({ sort: 'popular' }),
     searchBooks({ sort: 'rating' }),
@@ -15,18 +18,38 @@ export default async function HomePage() {
 
   return (
     <>
-      <section className='mt-6 overflow-hidden rounded-2xl border border-line'>
-        <h1 className='sr-only'>LitRPG Academy: read, rank, and level up</h1>
-        <Image
-          src='/images/banner-wide.png'
-          alt='Read. Rank. Level Up. Discover LitRPG stories with the help of your friends.'
-          width={3840}
-          height={1200}
-          sizes='(min-width: 1280px) 1280px, 100vw'
-          priority
-          className='h-auto w-full'
-        />
+      <section className='pt-10'>
+        <h1 className='max-w-3xl font-serif text-3xl leading-tight font-bold sm:text-4xl'>
+          Find your next read and help others find theirs
+        </h1>
+        <p className='mt-3 max-w-2xl text-mist'>
+          LitRPG, progression fantasy, cultivation, and isekai, ranked by readers. Rank the books you&apos;ve read and
+          they count toward the tier list below.
+        </p>
       </section>
+
+      {tierList.placedBooks > 0 && (
+        <section className='mt-10' id='tier-list'>
+          <div className='mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1'>
+            <div>
+              <h2 className='font-serif text-2xl font-bold'>The combined tier list</h2>
+              <p className='mt-1 text-sm text-mist'>
+                {tierList.externalLists > 0 && (
+                  <>
+                    {tierList.externalLists} r/litrpg tier lists plus{' '}
+                  </>
+                )}
+                rankings from {tierList.readers} {tierList.readers === 1 ? 'reader' : 'readers'} here, merged into one. The
+                number under each book is how many lists ranked it.
+              </p>
+            </div>
+            <Link href='/tiers' className='text-sm text-copper hover:text-copper-hi'>
+              Full list and method →
+            </Link>
+          </div>
+          <CombinedTierList data={tierList} limit={10} />
+        </section>
+      )}
 
       <section className='mt-10' id='realms'>
         <h2 className='font-serif text-2xl font-bold'>Choose your realm</h2>

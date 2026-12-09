@@ -17,6 +17,9 @@ export function SiteHeader() {
           <Link href='/books' className='rounded-md px-3 py-1.5 hover:bg-panel hover:text-parchment'>
             Browse
           </Link>
+          <Link href='/tiers' className='rounded-md px-3 py-1.5 hover:bg-panel hover:text-parchment'>
+            Tier list
+          </Link>
           {REALMS.map(realm => (
             <Link
               key={realm.slug}
@@ -54,6 +57,9 @@ export function SiteHeader() {
       <nav className='no-scrollbar flex gap-1 overflow-x-auto px-4 pb-2 text-sm text-mist md:hidden'>
         <Link href='/books' className='shrink-0 rounded-md bg-panel px-3 py-1'>
           Browse
+        </Link>
+        <Link href='/tiers' className='shrink-0 rounded-md bg-panel px-3 py-1'>
+          Tier list
         </Link>
         {REALMS.map(realm => (
           <Link key={realm.slug} href={`/realm/${realm.slug}`} className='shrink-0 rounded-md bg-panel px-3 py-1'>

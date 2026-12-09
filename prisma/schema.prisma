@@ -29,6 +29,7 @@ model Book {
   bookContributors BookContributor[]
   battleActivities BattleActivity[]
   readingLogs     ReadingLog[]
+  externalTierEntries ExternalTierEntry[]
 }
 
 model BookStats {
@@ -236,5 +237,41 @@ model ReadingLog {
   book      Book          @relation(fields: [bookId], references: [id])
 
   @@index([userId, loggedOn])
+  @@index([bookId])
+}
+
+// A tier list published elsewhere (e.g. one of the r/litrpg tier lists), imported once with its
+// attribution. `tiers` holds the list's own tier labels, best first; entries point at them by index.
+// Imported by scripts/import-tier-lists.mjs from prisma/data/; see src/lib/combined-tiers.ts.
+model ExternalTierList {
+  id         String              @id @default(cuid())
+  // Stable key from the data file, so re-running the import updates rather than duplicates.
+  sourceKey  String              @unique
+  source     String
+  title      String
+  author     String
+  url        String
+  // The post that collected this list (e.g. the combined r/litrpg tier list), if any.
+  collectedFrom String?
+  tiers      String[]
+  publishedAt DateTime?
+  importedAt DateTime            @default(now())
+  entries    ExternalTierEntry[]
+}
+
+model ExternalTierEntry {
+  id          String           @id @default(cuid())
+  listId      String
+  // The title (and author, when the list gives one) as written in the source list.
+  rawTitle    String
+  rawAuthor   String?
+  tierIndex   Int
+  // Null when no book in our catalog matched unambiguously.
+  bookId      String?
+  matchMethod String?
+  list        ExternalTierList @relation(fields: [listId], references: [id], onDelete: Cascade)
+  book        Book?            @relation(fields: [bookId], references: [id])
+
+  @@unique([listId, rawTitle])
   @@index([bookId])
 }

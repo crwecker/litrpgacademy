@@ -17,7 +17,11 @@
 // Reads DATABASE_URL (from the environment or .env). Writes only with --prod when DATABASE_URL is
 // the PROD_DATABASE_URL endpoint, or when PROD_DATABASE_URL is unset. Re-running is safe: lists are
 // keyed by `key`, their entries and their user's BookTier rows replaced, and lists (and imported
-// users) of the same source missing from the file are deleted. With --dry-run it only matches and reports. The site shows new data after a deploy.
+// users) of the same source missing from the file are deleted. With --dry-run it only matches and
+// reports. The site shows new data after a deploy.
+//
+// Rollout: migrate, then import, then deploy. The build prerenders from the database: code
+// deployed before the import finds no imported users and the combined list loses the Reddit lists.
 //
 // Data file format (JSON):
 //   { "collectedFrom": "<post that gathered the lists>", "source": "reddit",

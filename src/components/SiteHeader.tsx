@@ -1,7 +1,6 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { REALMS } from '@/lib/realms'
-import { WRITINATOR_URL } from '@/lib/site'
 import { UserNav } from './UserNav'
 
 export function SiteHeader() {
@@ -44,14 +43,6 @@ export function SiteHeader() {
           />
         </form>
 
-        <a
-          href={WRITINATOR_URL}
-          className='shrink-0 text-sm text-copper hover:text-copper-hi max-xl:hidden'
-          target='_blank'
-          rel='noopener'
-        >
-          Write LitRPG ↗
-        </a>
         <UserNav />
       </div>
       <nav className='no-scrollbar flex gap-1 overflow-x-auto px-4 pb-2 text-sm text-mist md:hidden'>

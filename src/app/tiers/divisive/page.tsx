@@ -6,7 +6,7 @@ import { DIVISIVE_LIMIT, DIVISIVE_MIN_LISTS, getTierStats } from '@/lib/tier-sta
 
 export const metadata: Metadata = {
   title: 'The most divisive LitRPG books',
-  description: 'The LitRPG books tier lists disagree on most: loved by some r/litrpg readers, panned by others.',
+  description: 'The LitRPG books tier lists disagree on most: loved by some r/litrpg lists and readers here, panned by others.',
   alternates: { canonical: '/tiers/divisive' },
 }
 
@@ -17,8 +17,8 @@ export default async function DivisivePage() {
       <h1 className='font-serif text-3xl font-bold'>Divisive</h1>
       <p className='mt-2 max-w-3xl text-mist'>
         The {DIVISIVE_LIMIT} books the lists disagree on most, among those on at least {DIVISIVE_MIN_LISTS} lists. The spread
-        is how far a typical ranking sits from the book&apos;s average, in tiers (the standard deviation on SSS..F): ±2 means
-        one list&apos;s A is another&apos;s D. Worth a look if you like a book that splits the room.
+        is how far a typical ranking sits from the book&apos;s average, in tiers (the standard deviation on SSS..F): ±2 means a
+        typical ranking lands two tiers from the average, so a B book collects S&apos;s and D&apos;s. Worth a look if you like a book that splits the room.
       </p>
       <div className='mt-3 max-w-3xl'>
         <RedditCredit variant='box' />

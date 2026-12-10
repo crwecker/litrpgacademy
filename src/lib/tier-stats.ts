@@ -77,7 +77,7 @@ export async function getTierStats(): Promise<TierStats> {
   const mostListed = [...stats].sort((a, b) => b.lists - a.lists || a.id.localeCompare(b.id)).slice(0, MOST_LISTED_LIMIT)
   const divisive = stats
     .filter(stat => stat.lists >= DIVISIVE_MIN_LISTS)
-    .sort((a, b) => b.spread - a.spread || b.lists - a.lists)
+    .sort((a, b) => b.spread - a.spread || b.lists - a.lists || a.id.localeCompare(b.id))
     .slice(0, DIVISIVE_LIMIT)
 
   const info = new Map(

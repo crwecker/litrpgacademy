@@ -2,6 +2,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { BookShelf } from '@/components/BookCard'
 import { CombinedTierList } from '@/components/CombinedTierList'
+import { RedditCredit } from '@/components/RedditCredit'
 import { getCommunityFavorites, searchBooks } from '@/lib/books'
 import { getCombinedTierList } from '@/lib/combined-tiers'
 import { REALMS } from '@/lib/realms'
@@ -26,6 +27,12 @@ export default async function HomePage() {
           LitRPG, progression fantasy, cultivation, and isekai, ranked by readers. Rank the books you&apos;ve read and
           they count toward the tier list below.
         </p>
+        <Link
+          href='/recommend'
+          className='mt-5 inline-block rounded-md bg-copper px-5 py-2.5 font-semibold text-night transition hover:bg-copper-hi'
+        >
+          Find your next read →
+        </Link>
       </section>
 
       {tierList.placedBooks > 0 && (
@@ -42,6 +49,11 @@ export default async function HomePage() {
                 rankings from {tierList.readers} {tierList.readers === 1 ? 'reader' : 'readers'} here, merged into one. The
                 number under each book is how many lists ranked it.
               </p>
+              {tierList.externalLists > 0 && (
+                <p className='mt-1 text-sm text-mist'>
+                  <RedditCredit />
+                </p>
+              )}
             </div>
             <Link href='/tiers' className='text-sm text-copper hover:text-copper-hi'>
               Full list and method →

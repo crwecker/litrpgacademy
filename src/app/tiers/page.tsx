@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { CombinedTierList } from '@/components/CombinedTierList'
+import { RedditCredit } from '@/components/RedditCredit'
 import { getCombinedTierList, getTierListSources, MIN_LISTS, PRIOR_LISTS, TIER_MAPPING } from '@/lib/combined-tiers'
 
 export const metadata: Metadata = {
@@ -19,6 +20,9 @@ export default async function TiersPage() {
         {data.placedBooks} books placed from {data.externalLists} imported tier lists and {data.readers}{' '}
         {data.readers === 1 ? 'reader' : 'readers'} on this site. Under each cover is the number of lists that ranked it; the tooltip splits them into Reddit lists and readers here.
       </p>
+      <div className='mt-3 max-w-3xl'>
+        <RedditCredit variant='box' />
+      </div>
 
       <div className='mt-6'>
         {data.placedBooks > 0 ? (
@@ -62,17 +66,10 @@ export default async function TiersPage() {
           <p className='mt-1 max-w-3xl text-sm text-mist'>
             Shared publicly on r/litrpg by their authors and imported once, with thanks. Each name opens that list as it
             counts here.
-            {sources[0].collectedFrom && (
-              <>
-                {' '}
-                They were gathered, and converted to one S-to-F scale, for{' '}
-                <a href={sources[0].collectedFrom} target='_blank' rel='noopener nofollow' className='text-copper hover:text-copper-hi'>
-                  100 Combined r/litrpg Tier Lists
-                </a>{' '}
-                by u/jacmusl.
-              </>
-            )}
           </p>
+          <div className='mt-3 max-w-3xl'>
+            <RedditCredit variant='box' lead='u/jacmusl gathered these lists, and converted them to one SS-to-F scale, for' />
+          </div>
           <ul className='mt-4 grid gap-x-8 gap-y-1 text-sm sm:grid-cols-2 lg:grid-cols-3'>
             {sources.map(source => (
               <li key={source.id} className='truncate'>

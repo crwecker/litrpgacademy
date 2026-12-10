@@ -25,13 +25,15 @@ export function RedditCredit({ variant = 'inline', lead = 'The r/litrpg lists co
   if (variant === 'box') {
     return (
       <p className='rounded-lg border border-copper/30 bg-copper/5 px-4 py-3 text-sm text-mist'>
-        {lead} <Links />
+        {lead && `${lead} `}
+        <Links />
       </p>
     )
   }
   return (
     <span>
-      {lead} <Links />
+      {lead && `${lead} `}
+      <Links />
     </span>
   )
 }

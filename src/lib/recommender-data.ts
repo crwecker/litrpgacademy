@@ -35,6 +35,7 @@ export async function getRecommenderMatrix(): Promise<{ data: RecData; userIds: 
     db.user.findMany({
       where: { id: { in: [...new Set(rows.map(row => row.userId))] } },
       select: { id: true, username: true, firstName: true, importSource: true },
+      orderBy: { id: 'asc' },
     }),
   ])
   const bookIndex = new Map(books.map((book, index) => [book.id, index]))

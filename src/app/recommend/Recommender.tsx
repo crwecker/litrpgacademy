@@ -2,10 +2,10 @@
 
 import Link from 'next/link'
 import { useMemo, useState, useTransition } from 'react'
-import { getMyRatings } from '@/app/actions/recommend'
+import { getMyRankings } from '@/app/actions/recommend'
 import { BookCover } from '@/components/BookCover'
 import { useUserHint } from '@/components/useUserHint'
-import { MAX_RATED, NEIGHBOURS, recommend, type RecData, type SiteTier } from '@/lib/recommend'
+import { fromRankings, MAX_RATED, NEIGHBOURS, recommend, type RecData, type SiteTier } from '@/lib/recommend'
 
 const TIER_COLORS: Record<SiteTier, string> = {
   SSS: 'bg-tier-sss',
@@ -51,7 +51,6 @@ export function Recommender({ data, unoptimizedCovers }: { data: RecData; unopti
   const [note, setNote] = useState<string | null>(null)
   const [loading, startLoading] = useTransition()
 
-  const bookIndex = useMemo(() => new Map(data.books.map((book, index) => [book.id, index])), [data])
   const popular = useMemo(
     () =>
       data.books
@@ -94,23 +93,25 @@ export function Recommender({ data, unoptimizedCovers }: { data: RecData; unopti
   }
   function loadMyList() {
     startLoading(async () => {
-      const mine = await getMyRatings()
-      if (!mine) {
+      const rankings = await getMyRankings()
+      if (!rankings) {
         setNote('Your session has expired. Sign in again to use your tier list.')
         return
       }
-      const next = new Map<number, number>()
-      for (const { bookId, stars } of mine.ratings) {
-        const index = bookIndex.get(bookId)
-        if (index !== undefined) next.set(index, stars)
-      }
+      const mine = fromRankings(data, rankings)
       setSelf(mine.self)
-      setRatings(next)
-      const skipped = mine.ratings.length - next.size
+      setRatings(mine.ratings)
+      const skipped = rankings.length - mine.usable
       setNote(
-        mine.ratings.length === 0
+        rankings.length === 0
           ? "You haven't ranked any books yet. Rate some here, or rank books on their pages."
-          : `Loaded ${next.size} of your ranked books${skipped ? `; ${skipped} aren't on enough lists to compare yet` : ''}. Adjust any stars below.`,
+          : [
+              `Loaded ${mine.ratings.size} of your ${rankings.length} ranked books`,
+              skipped ? `${skipped} aren't on enough lists to compare yet` : '',
+              mine.usable > mine.ratings.size ? `${MAX_RATED} is the most it uses, so it kept your favourites and least favourites` : '',
+            ]
+              .filter(Boolean)
+              .join('; ') + '. Adjust any stars below.',
       )
     })
   }

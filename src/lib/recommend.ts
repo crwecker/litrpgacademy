@@ -16,7 +16,8 @@
 // 4. Neighbours. The NEIGHBOURS most similar lists with positive similarity.
 // 5. Prediction. For each book you haven't rated: the similarity-weighted average of the
 //    neighbours' centred scores, with one neutral neighbour added (+1 in the denominator) so a
-//    book backed by one list ranks below one backed by many. Books need MIN_SUPPORT neighbours.
+//    book backed by one list ranks below one backed by many. Books need MIN_SUPPORT neighbours
+//    and must sit above those neighbours' own averages: a book they dislike is never suggested.
 
 export const SITE_TIERS = ['SSS', 'SS', 'S', 'A', 'B', 'C', 'D', 'E', 'F'] as const
 export type SiteTier = (typeof SITE_TIERS)[number]
@@ -61,6 +62,30 @@ export interface Recommendation {
 export interface RecResult {
   recommendations: Recommendation[]
   neighbours: { list: number; similarity: number; overlap: number }[]
+}
+
+// A signed-in reader's tier list as ratings: only books in the matrix, at most MAX_RATED, taking
+// from both ends when trimming so dislikes (the contrast cosine needs) survive. Also finds the
+// reader's own list in the matrix (same books, same tiers), so it isn't their own nearest
+// neighbour; matching by content works even when the page's snapshot is older than their ranks.
+export function fromRankings(data: RecData, rankings: { bookId: string; tier: SiteTier }[]) {
+  const bookIndex = new Map(data.books.map((book, index) => [book.id, index]))
+  const usable = rankings
+    .flatMap(({ bookId, tier }) => {
+      const book = bookIndex.get(bookId)
+      return book === undefined ? [] : [{ book, tier: SITE_TIERS.indexOf(tier), stars: TIER_STARS[tier] }]
+    })
+    .sort((a, b) => b.stars - a.stars)
+  const kept = usable.length <= MAX_RATED ? usable : [...usable.slice(0, Math.ceil(MAX_RATED / 2)), ...usable.slice(-Math.floor(MAX_RATED / 2))]
+
+  const mine = new Map(usable.map(entry => [entry.book, entry.tier]))
+  let self: number | null = null
+  data.lists.forEach((list, index) => {
+    if (self !== null || list.username !== null || list.entries.length / 2 !== mine.size) return
+    for (let i = 0; i < list.entries.length; i += 2) if (mine.get(list.entries[i]) !== list.entries[i + 1]) return
+    self = index
+  })
+  return { ratings: new Map(kept.map(entry => [entry.book, entry.stars])), usable: usable.length, self }
 }
 
 export function starValue(stars: number): number {
@@ -118,7 +143,7 @@ export function recommend(data: RecData, ratings: Map<number, number>, options: 
   }
 
   const recommendations = [...totals]
-    .filter(([, total]) => total.support >= MIN_SUPPORT)
+    .filter(([, total]) => total.support >= MIN_SUPPORT && total.centred > 0)
     .map(([book, total]) => ({
       book,
       score: total.centred / (total.weight + 1),

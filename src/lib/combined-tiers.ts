@@ -124,23 +124,22 @@ export function combine(placements: Placement[]): Record<CombinedTier, Scored[]>
   return result
 }
 
-export async function getCombinedTierList(): Promise<CombinedTierList> {
-  'use cache'
-  cacheLife('days')
-  cacheTag('books', 'community', 'tier-lists')
-
+// Every ranking as a placement: one list per user (readers here and imported lists).
+async function loadPlacements(): Promise<Placement[]> {
   const rows = await db.bookTier.findMany({
     where: { tier: { not: null } },
     select: { userId: true, bookId: true, tier: true, user: { select: { importSource: true } } },
   })
-  const placements: Placement[] = rows.map(row => ({
+  return rows.map(row => ({
     list: `user:${row.userId}`,
     bookId: row.bookId,
     score: positionScore(TIERS.indexOf(row.tier!), TIERS.length),
     external: row.user.importSource !== null,
   }))
-  const byTier = combine(placements)
+}
 
+async function buildTierList(placements: Placement[]): Promise<CombinedTierList> {
+  const byTier = combine(placements)
   const ids = COMBINED_TIERS.flatMap(tier => byTier[tier].map(book => book.id))
   const books = await db.book.findMany({
     where: { id: { in: ids } },
@@ -160,6 +159,35 @@ export async function getCombinedTierList(): Promise<CombinedTierList> {
     externalLists: new Set(placements.filter(p => p.external).map(p => p.list)).size,
     readers: new Set(placements.filter(p => !p.external).map(p => p.list)).size,
   }
+}
+
+export async function getCombinedTierList(): Promise<CombinedTierList> {
+  'use cache'
+  cacheLife('days')
+  cacheTag('books', 'community', 'tier-lists')
+  return buildTierList(await loadPlacements())
+}
+
+export interface SplitTierLists {
+  reddit: CombinedTierList
+  readers: CombinedTierList
+  // How far readers here are from a list of their own: books any reader ranked, and the most
+  // readers behind any one book (a book needs MIN_LISTS to be placed).
+  readerBooks: number
+  topReaderBook: number
+}
+
+// The same method run twice: once on the imported r/litrpg lists only, once on readers here only.
+export async function getSplitTierLists(): Promise<SplitTierLists> {
+  'use cache'
+  cacheLife('days')
+  cacheTag('books', 'community', 'tier-lists')
+  const placements = await loadPlacements()
+  const fromReaders = placements.filter(p => !p.external)
+  const perBook = new Map<string, number>()
+  for (const p of fromReaders) perBook.set(p.bookId, (perBook.get(p.bookId) ?? 0) + 1)
+  const [reddit, readers] = await Promise.all([buildTierList(placements.filter(p => p.external)), buildTierList(fromReaders)])
+  return { reddit, readers, readerBooks: perBook.size, topReaderBook: Math.max(0, ...perBook.values()) }
 }
 
 export interface TierListSource {

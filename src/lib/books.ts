@@ -296,8 +296,11 @@ export interface BookDetail extends BookSummary {
   } | null
   statsUpdatedAt: Date | null
   contributors: { name: string; role: string; url: string | null }[]
+  // Rankings per tier from everyone: readers here and imported tier lists (see prisma/data/tier-mapping.json).
   tierCounts: Partial<Record<Tier, number>>
+  // Readers here with the book on their shelf, and imported tier lists that rank it.
   readerCount: number
+  importedListCount: number
   reviews: { id: string; author: string; text: string; updatedAt: Date }[]
 }
 
@@ -319,13 +322,14 @@ export async function getBook(id: string): Promise<BookDetail | null> {
   })
   if (!book) return null
 
-  const [tierRows, readerCount] = await Promise.all([
+  const [tierRows, readerCount, importedListCount] = await Promise.all([
     db.bookTier.groupBy({
       by: ['tier'],
       where: { bookId: id, tier: { not: null } },
       _count: true,
     }),
-    db.bookTier.count({ where: { bookId: id } }),
+    db.bookTier.count({ where: { bookId: id, user: { importSource: null } } }),
+    db.bookTier.count({ where: { bookId: id, tier: { not: null }, user: { importSource: { not: null } } } }),
   ])
   const tierCounts: Partial<Record<Tier, number>> = {}
   let communityScore = 0
@@ -370,6 +374,7 @@ export async function getBook(id: string): Promise<BookDetail | null> {
     })),
     tierCounts,
     readerCount,
+    importedListCount,
     reviews: book.bookReviews.map(review => ({
       id: review.id,
       author: review.user.firstName,

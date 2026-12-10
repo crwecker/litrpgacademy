@@ -34,6 +34,8 @@ export interface Profile {
   firstName: string
   username: string
   joinedAt: Date
+  // Set when this "reader" is an imported tier list (see scripts/import-tier-lists.mjs), not an account.
+  imported: { title: string; author: string; url: string; collectedFrom: string | null } | null
   tiers: Record<Tier, ShelfBook[]>
   reading: ShelfBook[]
   wantToRead: ShelfBook[]
@@ -53,7 +55,13 @@ export async function getProfile(username: string): Promise<Profile | null> {
 
   const user = await db.user.findUnique({
     where: { username },
-    select: { id: true, firstName: true, username: true, createdAt: true },
+    select: {
+      id: true,
+      firstName: true,
+      username: true,
+      createdAt: true,
+      importedTierList: { select: { title: true, author: true, url: true, collectedFrom: true } },
+    },
   })
   if (!user) return null
   cacheTag(`user:${user.id}`)
@@ -61,7 +69,7 @@ export async function getProfile(username: string): Promise<Profile | null> {
   const [entries, logs, reviews] = await Promise.all([
     db.bookTier.findMany({
       where: { userId: user.id },
-      orderBy: { updatedAt: 'desc' },
+      orderBy: [{ updatedAt: 'desc' }, { book: { title: 'asc' } }],
       select: { tier: true, readingStatus: true, book: { select: BOOK_FIELDS } },
     }),
     db.readingLog.findMany({
@@ -96,6 +104,7 @@ export async function getProfile(username: string): Promise<Profile | null> {
     firstName: user.firstName,
     username: user.username!,
     joinedAt: user.createdAt,
+    imported: user.importedTierList,
     tiers,
     reading,
     wantToRead,

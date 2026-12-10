@@ -162,8 +162,19 @@ async function BookContent({ params }: { params: PageProps<'/book/[bookId]'>['pa
               <p className='mt-2 text-sm text-dim'>
                 {book.readerCount > 0
                   ? `${book.readerCount} ${book.readerCount === 1 ? 'reader has' : 'readers have'} this on their shelf.`
-                  : 'No one has ranked this yet. Be the first.'}
+                  : book.importedListCount > 0
+                    ? 'No reader here has ranked this yet. Be the first.'
+                    : 'No one has ranked this yet. Be the first.'}
               </p>
+              {book.importedListCount > 0 && (
+                <p className='mt-1 text-sm text-dim'>
+                  Includes {book.importedListCount} of the{' '}
+                  <Link prefetch={false} href='/tiers#imported' className='text-copper hover:text-copper-hi'>
+                    r/litrpg tier lists
+                  </Link>
+                  , where an SS (the list author&apos;s favourite) counts as SSS.
+                </p>
+              )}
             </div>
             <div>
               <h2 className='font-serif text-xl font-bold'>Reader reviews</h2>

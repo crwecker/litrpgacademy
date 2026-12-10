@@ -21,14 +21,17 @@ export async function requestSignIn(_prev: SignInState, formData: FormData): Pro
   const next = safeNext(formData.get('next'))
   if (!EMAIL_PATTERN.test(email)) return { step: 'email', error: 'Enter a valid email address.' }
 
-  let user = await db.user.findUnique({ where: { email }, select: { id: true } })
+  // Imported users have @imported.invalid addresses and can't sign in (see scripts/import-tier-lists.mjs).
+  if (email.endsWith('.invalid')) return { step: 'email', error: 'Enter a valid email address.' }
+  let user = await db.user.findUnique({ where: { email }, select: { id: true, importSource: true } })
+  if (user?.importSource) return { step: 'email', error: 'Enter a valid email address.' }
   const isNewUser = !user
   if (!user) {
     if (!firstName) return { step: 'name', email }
     const suffix = Math.random().toString(36).slice(2, 6)
     user = await db.user.create({
       data: { email, firstName, lastName: '', username: `${slugifyName(firstName)}-${suffix}` },
-      select: { id: true },
+      select: { id: true, importSource: true },
     })
   }
 

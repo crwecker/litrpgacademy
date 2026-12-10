@@ -29,6 +29,8 @@ export async function generateMetadata({ params }: PageProps<'/u/[username]'>): 
   const favorite = profile.tiers.SSS[0]
   return {
     title: `${profile.firstName}'s LitRPG tier list`,
+    // An imported list's home is its source; /tiers credits and links it.
+    ...(profile.imported && { robots: { index: false } }),
     description: favorite
       ? `${profile.firstName} has ranked ${ranked} books. Their SSS pick: ${favorite.title}.`
       : `${profile.firstName}'s LitRPG reading on LitRPG Academy.`,
@@ -62,15 +64,36 @@ async function ProfileContent({ params }: { params: PageProps<'/u/[username]'>['
   const profile = await getProfile((await params).username)
   if (!profile) notFound()
 
-  const topFour = [...profile.tiers.SSS, ...profile.tiers.SS].slice(0, 4)
+  // Imported lists never use SS (their favourite is SSS), so their top four continues into S.
+  const topFour = (profile.imported ? [...profile.tiers.SSS, ...profile.tiers.S] : [...profile.tiers.SSS, ...profile.tiers.SS]).slice(0, 4)
   const rankedCount = TIERS.reduce((sum, tier) => sum + profile.tiers[tier].length, 0)
 
   return (
     <div className='pt-8'>
       <h1 className='font-serif text-3xl font-bold'>{profile.firstName}</h1>
       <p className='mt-1 text-sm text-dim'>
-        @{profile.username} · {rankedCount} ranked · joined {dateFormat.format(profile.joinedAt)}
+        @{profile.username} · {rankedCount} ranked ·{' '}
+        {profile.imported ? `imported ${dateFormat.format(profile.joinedAt)}` : `joined ${dateFormat.format(profile.joinedAt)}`}
       </p>
+      {profile.imported && (
+        <p className='mt-4 max-w-3xl rounded-lg border border-line bg-panel/60 p-4 text-sm text-mist'>
+          Imported, not an account here: this is {profile.imported.author}&apos;s r/litrpg tier list from the combined data set
+          gathered for{' '}
+          <a href={profile.imported.collectedFrom ?? profile.imported.url} target='_blank' rel='noopener nofollow' className='text-copper hover:text-copper-hi'>
+            100 Combined r/litrpg Tier Lists
+          </a>{' '}
+          by u/jacmusl (
+          <a href={profile.imported.url} target='_blank' rel='noopener nofollow' className='text-copper hover:text-copper-hi'>
+            spreadsheet
+          </a>
+          ). Only the books in our catalog are shown, and their SS (a personal favourite) appears as SSS. Tier limits don&apos;t apply. It
+          counts once in each book&apos;s community ranking and in the{' '}
+          <Link href='/tiers' className='text-copper hover:text-copper-hi'>
+            combined tier list
+          </Link>
+          .
+        </p>
+      )}
 
       <section className='mt-8'>
         <h2 className='mb-3 font-serif text-xl font-bold'>Top 4</h2>
@@ -99,7 +122,7 @@ async function ProfileContent({ params }: { params: PageProps<'/u/[username]'>['
               <div key={tier} className={`flex border-b border-line last:border-b-0 ${books.length ? 'min-h-24' : 'min-h-12'}`}>
                 <div className={`flex w-16 shrink-0 flex-col items-center justify-center font-bold text-night ${TIER_STYLES[tier]}`}>
                   <span className='text-lg'>{tier}</span>
-                  {limit && (
+                  {limit && !profile.imported && (
                     <span className='text-[10px] font-semibold opacity-70'>
                       {books.length}/{limit}
                     </span>

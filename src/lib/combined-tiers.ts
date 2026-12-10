@@ -5,16 +5,17 @@ import { db } from './db'
 
 // The combined tier list: one S-to-D list built from every ranking we have.
 //
-// Sources. Each imported tier list (ExternalTierList, e.g. the r/litrpg lists) is one list on its
-// own tier scale. Each reader on this site who has ranked at least one book is one list on the
-// site's 9-step scale (SSS..F).
+// Sources. One table, BookTier: every user who has ranked at least one book is one list on the
+// site's 9-step scale (SSS..F). That covers readers here and the imported users, one per imported
+// tier list (e.g. the r/litrpg lists), whose tiers the import mapped onto SSS..F with
+// prisma/data/tier-mapping.json. ExternalTierEntry keeps those lists' raw titles for attribution and
+// re-matching but is never counted here, so no list counts twice.
 //
 // Method.
-// 1. Position score. In a list with n tiers, a book in tier i (0 = best) scores 1 - i/(n-1), so the
-//    top tier is 1 and the bottom tier 0 whatever the list's labels. This normalises lists with
-//    different scales (S..F, SSS..F, 1..10) onto the same 0..1 range.
-// 2. One vote per list. If a list places a book more than once (two editions, say), its scores
-//    are averaged and it still counts as one list.
+// 1. Position score. A book in tier i of SSS..F (0 = SSS) scores 1 - i/8: SSS is 1, S 0.75, A 0.625
+//    and F 0, whoever ranked it. (An r/litrpg S is an S here; its personal-favourite SS is our SSS.)
+// 2. One vote per list. A list places a book once (BookTier is unique per user and book; the import
+//    keeps a list's best tier for a book it names twice).
 // 3. Minimum appearances. A book needs MIN_LISTS lists to be placed at all; below that, one
 //    enthusiastic list would decide its tier.
 // 4. Shrinkage. A book's score is its average pulled toward the average of all placements, with
@@ -30,6 +31,9 @@ import { db } from './db'
 // and the imported data only changes when the import is re-run, followed by a deploy. The pages
 // that show it are prerendered.
 
+// How each imported source's tiers map onto SSS..F; the import applies it, /tiers explains it.
+export { default as TIER_MAPPING } from '../../prisma/data/tier-mapping.json'
+
 export const MIN_LISTS = 5
 export const PRIOR_LISTS = 10
 export const COMBINED_TIERS = ['S', 'A', 'B', 'C', 'D'] as const
@@ -38,7 +42,7 @@ export type CombinedTier = (typeof COMBINED_TIERS)[number]
 const TIER_SHARES: Record<CombinedTier, number> = { S: 0.1, A: 0.2, B: 0.3, C: 0.25, D: 0.15 }
 
 export interface Placement {
-  // A list key ('ext:<listId>' or 'user:<userId>') and the book's position score in that list.
+  // A list key ('user:<userId>') and the book's position score in that list.
   list: string
   bookId: string
   score: number
@@ -125,36 +129,24 @@ export async function getCombinedTierList(): Promise<CombinedTierList> {
   cacheLife('days')
   cacheTag('books', 'community', 'tier-lists')
 
-  const [external, userTiers] = await Promise.all([
-    db.externalTierEntry.findMany({
-      where: { bookId: { not: null } },
-      select: { listId: true, bookId: true, tierIndex: true, list: { select: { tiers: true } } },
-    }),
-    db.bookTier.findMany({ where: { tier: { not: null } }, select: { userId: true, bookId: true, tier: true } }),
-  ])
-
-  const placements: Placement[] = [
-    ...external.map(entry => ({
-      list: `ext:${entry.listId}`,
-      bookId: entry.bookId!,
-      score: positionScore(entry.tierIndex, entry.list.tiers.length),
-      external: true,
-    })),
-    ...userTiers.map(row => ({
-      list: `user:${row.userId}`,
-      bookId: row.bookId,
-      score: positionScore(TIERS.indexOf(row.tier!), TIERS.length),
-      external: false,
-    })),
-  ]
+  const rows = await db.bookTier.findMany({
+    where: { tier: { not: null } },
+    select: { userId: true, bookId: true, tier: true, user: { select: { importSource: true } } },
+  })
+  const placements: Placement[] = rows.map(row => ({
+    list: `user:${row.userId}`,
+    bookId: row.bookId,
+    score: positionScore(TIERS.indexOf(row.tier!), TIERS.length),
+    external: row.user.importSource !== null,
+  }))
   const byTier = combine(placements)
 
   const ids = COMBINED_TIERS.flatMap(tier => byTier[tier].map(book => book.id))
-  const rows = await db.book.findMany({
+  const books = await db.book.findMany({
     where: { id: { in: ids } },
     select: { id: true, title: true, authorName: true, coverUrl: true },
   })
-  const info = new Map(rows.map(row => [row.id, row]))
+  const info = new Map(books.map(book => [book.id, book]))
 
   return {
     tiers: COMBINED_TIERS.map(tier => ({
@@ -165,8 +157,8 @@ export async function getCombinedTierList(): Promise<CombinedTierList> {
       }),
     })),
     placedBooks: ids.length,
-    externalLists: new Set(external.map(entry => entry.listId)).size,
-    readers: new Set(userTiers.map(row => row.userId)).size,
+    externalLists: new Set(placements.filter(p => p.external).map(p => p.list)).size,
+    readers: new Set(placements.filter(p => !p.external).map(p => p.list)).size,
   }
 }
 
@@ -177,6 +169,8 @@ export interface TierListSource {
   url: string
   collectedFrom: string | null
   entries: number
+  // The imported user holding the list's matched books, for a link to its tier list here.
+  username: string | null
 }
 
 // The imported lists, for attribution.
@@ -187,7 +181,15 @@ export async function getTierListSources(): Promise<TierListSource[]> {
   cacheTag('tier-lists')
   const lists = await db.externalTierList.findMany({
     orderBy: [{ publishedAt: 'asc' }, { title: 'asc' }],
-    select: { id: true, title: true, author: true, url: true, collectedFrom: true, _count: { select: { entries: true } } },
+    select: {
+      id: true,
+      title: true,
+      author: true,
+      url: true,
+      collectedFrom: true,
+      _count: { select: { entries: true } },
+      user: { select: { username: true } },
+    },
   })
-  return lists.map(({ _count, ...list }) => ({ ...list, entries: _count.entries }))
+  return lists.map(({ _count, user, ...list }) => ({ ...list, entries: _count.entries, username: user?.username ?? null }))
 }

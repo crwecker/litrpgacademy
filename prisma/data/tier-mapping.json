@@ -1,0 +1,13 @@
+{
+  "_comment": "How an imported list's tiers map onto the site's SSS..F scale, per data source. The import script (scripts/import-tier-lists.mjs) writes imported readers' BookTier rows with it, and /tiers explains it from here. reddit: the r/litrpg sheet uses SS, S, A..F, where SS is the list author's single personal favourite (at most one per list). The site's SSS is the same idea (one slot per reader), so SS goes to SSS and every other letter keeps its name. Imported lists therefore never use the site's SS tier.",
+  "reddit": {
+    "SS": "SSS",
+    "S": "S",
+    "A": "A",
+    "B": "B",
+    "C": "C",
+    "D": "D",
+    "E": "E",
+    "F": "F"
+  }
+}

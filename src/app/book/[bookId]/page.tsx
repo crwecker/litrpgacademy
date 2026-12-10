@@ -122,6 +122,19 @@ async function BookContent({ params }: { params: PageProps<'/book/[bookId]'>['pa
               </Link>
             )}
           </p>
+          {(book.tierCounts.SSS ?? 0) > 0 && (
+            <p className='mt-3'>
+              <Link
+                prefetch={false}
+                href='/tiers/most-listed'
+                title='Lists that put it in their one top slot: SSS here, or SS (the personal favourite) on an r/litrpg list'
+                className='inline-flex items-center gap-1.5 rounded-full border border-tier-sss/50 bg-tier-sss/10 px-3 py-1 text-sm font-semibold text-tier-sss hover:bg-tier-sss/20'
+              >
+                <span aria-hidden>♛</span>
+                Favourite of {book.tierCounts.SSS} {book.tierCounts.SSS === 1 ? 'list' : 'lists'}
+              </Link>
+            </p>
+          )}
 
           {book.source === 'ROYAL_ROAD' && (
             <div className='mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4'>

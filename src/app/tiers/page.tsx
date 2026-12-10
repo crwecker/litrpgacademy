@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { CombinedTierList } from '@/components/CombinedTierList'
 import { RedditCredit } from '@/components/RedditCredit'
+import { TierViewsNav } from '@/components/TierViewsNav'
 import { getCombinedTierList, getTierListSources, MIN_LISTS, PRIOR_LISTS, TIER_MAPPING } from '@/lib/combined-tiers'
 
 export const metadata: Metadata = {
@@ -23,6 +24,7 @@ export default async function TiersPage() {
       <div className='mt-3 max-w-3xl'>
         <RedditCredit variant='box' />
       </div>
+      <TierViewsNav current='/tiers' />
 
       <div className='mt-6'>
         {data.placedBooks > 0 ? (

@@ -13,9 +13,10 @@ export interface CurrentUser {
 export async function getUserForSession(userId: string): Promise<CurrentUser | null> {
   const user = await db.user.findUnique({
     where: { id: userId },
-    select: { id: true, firstName: true, username: true },
+    select: { id: true, firstName: true, username: true, importSource: true },
   })
-  if (!user) return null
+  // Imported users (one per imported tier list) are records, not accounts: never a session.
+  if (!user || user.importSource) return null
   return { id: user.id, firstName: user.firstName, username: user.username ?? (await assignUsername(user.id, user.firstName)) }
 }
 

@@ -71,6 +71,10 @@ model User {
   bookReviews   BookReview[]
   battleActivities BattleActivity[]
   readingLogs   ReadingLog[]
+  // Set for read-only users made by an import (e.g. 'reddit' for the r/litrpg tier lists): one per
+  // imported list, so its rankings count like a reader's. They can't sign in (src/lib/auth.ts).
+  importSource  String?
+  importedTierList ExternalTierList?
 }
 
 model MagicLink {
@@ -257,6 +261,10 @@ model ExternalTierList {
   publishedAt DateTime?
   importedAt DateTime            @default(now())
   entries    ExternalTierEntry[]
+  // The imported user holding this list's matched books as BookTier rows. Those rows, not the
+  // entries, are what the community tiers and the combined tier list count.
+  userId     String?             @unique
+  user       User?               @relation(fields: [userId], references: [id], onDelete: SetNull)
 }
 
 model ExternalTierEntry {

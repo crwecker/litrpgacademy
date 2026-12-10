@@ -1,15 +1,23 @@
 #!/usr/bin/env node
 // One-off import of published tier lists (the r/litrpg lists) into ExternalTierList and
-// ExternalTierEntry, matching each title to a book in our catalog. See src/lib/combined-tiers.ts
-// for how the lists are combined.
+// ExternalTierEntry, matching each title to a book in our catalog. Each list also becomes an
+// imported, read-only User whose BookTier rows hold the list's matched books, with its tiers mapped
+// onto the site's SSS..F scale by prisma/data/tier-mapping.json. Those rows feed the book pages'
+// community tier counts and the combined tier list (src/lib/combined-tiers.ts); the entries keep
+// the raw titles, unmatched ones included, and the attribution.
 //
 //   node scripts/import-tier-lists.mjs [--data prisma/data/reddit-litrpg-tier-lists.json]
 //                                      [--dry-run] [--report path.json] [--prod]
 //
+// Imported users: email <key>@imported.invalid (a reserved TLD, so no mail can reach it), username
+// <source>_<name> (sign-up usernames never contain "_"), first name u/<author>, importSource set to
+// the data's source. One BookTier per matched book; a book a list names twice (two editions, say)
+// keeps its best tier.
+//
 // Reads DATABASE_URL (from the environment or .env). Writes only with --prod when DATABASE_URL is
 // the PROD_DATABASE_URL endpoint, or when PROD_DATABASE_URL is unset. Re-running is safe: lists are
-// keyed by `key`, their entries replaced, and lists of the same source missing from the file are
-// deleted. With --dry-run it only matches and reports. The site shows new data after a deploy.
+// keyed by `key`, their entries and their user's BookTier rows replaced, and lists (and imported
+// users) of the same source missing from the file are deleted. With --dry-run it only matches and reports. The site shows new data after a deploy.
 //
 // Data file format (JSON):
 //   { "collectedFrom": "<post that gathered the lists>", "source": "reddit",
@@ -41,6 +49,7 @@ const { values: args } = parseArgs({
   options: {
     data: { type: 'string', default: 'prisma/data/reddit-litrpg-tier-lists.json' },
     aliases: { type: 'string', default: 'prisma/data/tier-list-aliases.json' },
+    mapping: { type: 'string', default: 'prisma/data/tier-mapping.json' },
     report: { type: 'string' },
     'dry-run': { type: 'boolean', default: false },
     prod: { type: 'boolean', default: false },
@@ -156,6 +165,20 @@ export function buildMatcher(books, aliases) {
   }
 }
 
+export const importedEmail = key => `${key}@imported.invalid`
+// Keys look like <source>-<post id>-<name>; the username keeps the name.
+export const importedUsername = (source, key) => `${source}_${key.split('-').slice(2).join('-') || key}`
+
+// One BookTier per book: the best (lowest-index) tier wins when a list names a book twice.
+export function bookTiers(list, entries, mapping) {
+  const best = new Map()
+  for (const entry of entries) {
+    if (!entry.bookId) continue
+    if (!best.has(entry.bookId) || entry.tierIndex < best.get(entry.bookId)) best.set(entry.bookId, entry.tierIndex)
+  }
+  return [...best].map(([bookId, tierIndex]) => ({ bookId, tier: mapping[list.tiers[tierIndex]] }))
+}
+
 async function main() {
   const url = process.env.DATABASE_URL
   if (!url) throw new Error('DATABASE_URL is not set')
@@ -173,6 +196,14 @@ async function main() {
   const data = JSON.parse(readFileSync(args.data, 'utf8'))
   const aliasFile = JSON.parse(readFileSync(args.aliases, 'utf8'))
   const aliases = Object.fromEntries(Object.entries(aliasFile.aliases).map(([title, id]) => [normalize(title), id]))
+  const mapping = JSON.parse(readFileSync(args.mapping, 'utf8'))[data.source]
+  if (!mapping) throw new Error(`${args.mapping} has no tier mapping for source "${data.source}"`)
+  const SITE_TIERS = ['SSS', 'SS', 'S', 'A', 'B', 'C', 'D', 'E', 'F']
+  for (const list of data.lists) {
+    for (const tier of list.tiers) {
+      if (!SITE_TIERS.includes(mapping[tier])) throw new Error(`${list.key}: tier "${tier}" has no site tier in ${args.mapping}`)
+    }
+  }
 
   const client = new pg.Client({ connectionString: url.replace('sslmode=require', 'sslmode=verify-full') })
   await client.connect()
@@ -215,7 +246,7 @@ async function main() {
         entries.push(row)
       }
       entryCount += entries.length
-      lists.push({ list, entries })
+      lists.push({ list, entries, tiers: bookTiers(list, entries, mapping) })
     }
 
     const matchedBooks = new Set(lists.flatMap(({ entries }) => entries.filter(e => e.bookId).map(e => e.bookId)))
@@ -226,6 +257,9 @@ async function main() {
       matchedEntries: entryCount - (methods.none ?? 0) - (methods.ambiguous ?? 0),
       matchedBooks: matchedBooks.size,
       methods,
+      importedUsers: lists.length,
+      bookTierRows: lists.reduce((sum, { tiers }) => sum + tiers.length, 0),
+      siteTierCounts: lists.flatMap(({ tiers }) => tiers).reduce((counts, { tier }) => ({ ...counts, [tier]: (counts[tier] ?? 0) + 1 }), {}),
       unmatchedTitles: unmatched.size,
       unmatched: [...unmatched.values()].sort((a, b) => b.lists - a.lists || a.title.localeCompare(b.title)),
       matches: Object.values(
@@ -247,14 +281,45 @@ async function main() {
       data.lists.map(list => list.key),
     ])
     if (removed.rowCount) console.log(`Removed ${removed.rowCount} lists no longer in ${args.data}`)
-    for (const { list, entries } of lists) {
-      const { rows } = await client.query(
-        `INSERT INTO "ExternalTierList" (id, "sourceKey", source, title, author, url, "collectedFrom", tiers, "publishedAt")
-         VALUES (gen_random_uuid()::text, $1, $2, $3, $4, $5, $6, $7, $8)
-         ON CONFLICT ("sourceKey") DO UPDATE SET source = $2, title = $3, author = $4, url = $5, "collectedFrom" = $6,
-           tiers = $7, "publishedAt" = $8, "importedAt" = now()
+    // Their imported users go too. Only users with this importSource can match, never a real reader,
+    // and any other row pointing at one (a review, say) makes the delete fail and the import roll back.
+    const goneUsers = await client.query('SELECT id FROM "User" WHERE "importSource" = $1 AND NOT (email = ANY($2))', [
+      data.source,
+      data.lists.map(list => importedEmail(list.key)),
+    ])
+    if (goneUsers.rowCount) {
+      const ids = goneUsers.rows.map(row => row.id)
+      await client.query('DELETE FROM "BookTier" WHERE "userId" = ANY($1)', [ids])
+      await client.query('DELETE FROM "User" WHERE id = ANY($1) AND "importSource" = $2', [ids, data.source])
+      console.log(`Removed ${ids.length} imported users no longer in ${args.data}`)
+    }
+    for (const { list, entries, tiers } of lists) {
+      // The WHERE keeps a real account from ever being taken over, should one somehow hold the email.
+      const user = await client.query(
+        `INSERT INTO "User" (id, email, username, "firstName", "lastName", "importSource", "createdAt", "updatedAt")
+         VALUES (gen_random_uuid()::text, $1, $2, $3, '', $4, now(), now())
+         ON CONFLICT (email) DO UPDATE SET username = $2, "firstName" = $3, "updatedAt" = now()
+           WHERE "User"."importSource" = $4
          RETURNING id`,
-        [list.key, data.source, list.title, list.author, list.url, data.collectedFrom ?? null, list.tiers, list.publishedAt ?? null],
+        [importedEmail(list.key), importedUsername(data.source, list.key), `u/${list.author.replace(/^u\//, '')}`, data.source],
+      )
+      if (!user.rowCount) throw new Error(`${importedEmail(list.key)} belongs to a user that isn't imported from ${data.source}`)
+      const userId = user.rows[0].id
+      await client.query('DELETE FROM "BookTier" WHERE "userId" = $1', [userId])
+      await client.query(
+        `INSERT INTO "BookTier" (id, "userId", "bookId", tier, "readingStatus", "createdAt", "updatedAt")
+         SELECT gen_random_uuid()::text, $1, b, t::"TierLevel", 'FINISHED', now(), now()
+         FROM unnest($2::text[], $3::text[]) AS r(b, t)`,
+        [userId, tiers.map(row => row.bookId), tiers.map(row => row.tier)],
+      )
+
+      const { rows } = await client.query(
+        `INSERT INTO "ExternalTierList" (id, "sourceKey", source, title, author, url, "collectedFrom", tiers, "publishedAt", "userId")
+         VALUES (gen_random_uuid()::text, $1, $2, $3, $4, $5, $6, $7, $8, $9)
+         ON CONFLICT ("sourceKey") DO UPDATE SET source = $2, title = $3, author = $4, url = $5, "collectedFrom" = $6,
+           tiers = $7, "publishedAt" = $8, "userId" = $9, "importedAt" = now()
+         RETURNING id`,
+        [list.key, data.source, list.title, list.author, list.url, data.collectedFrom ?? null, list.tiers, list.publishedAt ?? null, userId],
       )
       const listId = rows[0].id
       await client.query('DELETE FROM "ExternalTierEntry" WHERE "listId" = $1', [listId])
@@ -274,7 +339,7 @@ async function main() {
       )
     }
     await client.query('COMMIT')
-    console.log(`Imported ${lists.length} lists and ${entryCount} entries. Deploy to show them.`)
+    console.log(`Imported ${lists.length} lists (one user each), ${entryCount} entries and ${report.bookTierRows} rankings. Deploy to show them.`)
   } catch (error) {
     await client.query('ROLLBACK').catch(() => {})
     throw error

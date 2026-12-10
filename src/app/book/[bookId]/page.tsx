@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
 import { BookShelf } from '@/components/BookCard'
 import { BookCover } from '@/components/BookCover'
+import { RedditCredit } from '@/components/RedditCredit'
 import { ShelfPanel } from '@/components/ShelfPanel'
 import { TierBreakdown } from '@/components/TierBreakdown'
 import { getBook, getSimilarBooks, getTopBookIds, type BookDetail } from '@/lib/books'
@@ -172,7 +173,7 @@ async function BookContent({ params }: { params: PageProps<'/book/[bookId]'>['pa
                   <Link prefetch={false} href='/tiers#imported' className='text-copper hover:text-copper-hi'>
                     r/litrpg tier lists
                   </Link>
-                  , where an SS (the list author&apos;s favourite) counts as SSS.
+                  , where an SS (the list author&apos;s favourite) counts as SSS. <RedditCredit lead='They come from' />
                 </p>
               )}
             </div>

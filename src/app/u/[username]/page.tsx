@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
 import { BookCover } from '@/components/BookCover'
+import { RedditCredit } from '@/components/RedditCredit'
 import { TIERS, type BookSummary, type Tier } from '@/lib/books'
 import { getProfile, STATUS_LABELS, TIER_LIMITS } from '@/lib/shelf'
 
@@ -77,16 +78,9 @@ async function ProfileContent({ params }: { params: PageProps<'/u/[username]'>['
       </p>
       {profile.imported && (
         <p className='mt-4 max-w-3xl rounded-lg border border-line bg-panel/60 p-4 text-sm text-mist'>
-          Imported, not an account here: this is {profile.imported.author}&apos;s r/litrpg tier list from the combined data set
-          gathered for{' '}
-          <a href={profile.imported.collectedFrom ?? profile.imported.url} target='_blank' rel='noopener nofollow' className='text-copper hover:text-copper-hi'>
-            100 Combined r/litrpg Tier Lists
-          </a>{' '}
-          by u/jacmusl (
-          <a href={profile.imported.url} target='_blank' rel='noopener nofollow' className='text-copper hover:text-copper-hi'>
-            spreadsheet
-          </a>
-          ). Only the books in our catalog are shown, and their SS (a personal favourite) appears as SSS. Tier limits don&apos;t apply. It
+          Imported, not an account here: this is {profile.imported.author}&apos;s tier list from{' '}
+          <RedditCredit lead='' />{' '}
+          Only the books in our catalog are shown, and their SS (a personal favourite) appears as SSS. Tier limits don&apos;t apply. It
           counts once in each book&apos;s community ranking and in the{' '}
           <Link href='/tiers' className='text-copper hover:text-copper-hi'>
             combined tier list

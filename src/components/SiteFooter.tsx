@@ -27,7 +27,11 @@ export function SiteFooter() {
           <p className='mt-2'>
             <a href={WRITINATOR_URL} className='text-copper hover:text-copper-hi' target='_blank' rel='noopener'>
               Writinator
-            </a>{' '}
+            </a>
+            &nbsp;
+            <span className='rounded border border-copper/50 px-1.5 py-px text-[0.65rem] font-semibold tracking-wider whitespace-nowrap text-copper uppercase'>
+              <span className='sr-only'>(</span>alpha<span className='sr-only'>)</span>
+            </span>{' '}
             is the editor I&apos;m building while writing my own LitRPG. Come write with it.
           </p>
         </div>

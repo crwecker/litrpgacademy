@@ -64,7 +64,8 @@ async function ProfileContent({ params }: { params: PageProps<'/u/[username]'>['
   const profile = await getProfile((await params).username)
   if (!profile) notFound()
 
-  const topFour = [...profile.tiers.SSS, ...profile.tiers.SS].slice(0, 4)
+  // Imported lists never use SS (their favourite is SSS), so their top four continues into S.
+  const topFour = (profile.imported ? [...profile.tiers.SSS, ...profile.tiers.S] : [...profile.tiers.SSS, ...profile.tiers.SS]).slice(0, 4)
   const rankedCount = TIERS.reduce((sum, tier) => sum + profile.tiers[tier].length, 0)
 
   return (

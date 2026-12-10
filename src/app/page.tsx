@@ -80,6 +80,7 @@ export default async function HomePage() {
                 height={512}
                 sizes='(min-width: 1024px) 300px, 50vw'
                 className='aspect-[4/3] w-full object-cover'
+                style={{ objectPosition: realm.imagePosition }}
               />
               <div className='p-4'>
                 <p className='font-serif text-lg font-bold group-hover:text-copper-hi'>{realm.name}</p>

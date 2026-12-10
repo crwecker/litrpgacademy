@@ -13,6 +13,9 @@ export interface Realm {
   // Royal Road tags that place a book in this realm (matched as exact tags).
   tags: string[]
   image: string
+  // CSS object-position for `image` where a card crops the square art to 4:3, so the crop keeps the
+  // realm's figure (heads, flames, hoods) instead of cutting an equal strip off the top and bottom.
+  imagePosition: string
   icon: string
   primary: string
   accent: string
@@ -31,6 +34,7 @@ export const REALMS: Realm[] = [
       'Once an elite NPC meant to guide players, Exeon gained sentience after a failed patch and now rules a corrupted server shard.',
     tags: ['LitRPG', 'GameLit', 'Virtual Reality', 'Dungeon', 'Dungeon Crawler'],
     image: '/images/realms/gamelit.png',
+    imagePosition: '50% 20%',
     icon: '/images/realms/gamelit-icon.png',
     primary: '#6c00ff',
     accent: '#00f7ff',
@@ -47,6 +51,7 @@ export const REALMS: Realm[] = [
       'A guardian of the Dao twisted by the essence of a fallen sun, Longzu incinerates any cultivator who nears immortality without divine sanction.',
     tags: ['Xianxia', 'Wuxia', 'Martial Arts', 'Cultivation'],
     image: '/images/realms/cultivation.png',
+    imagePosition: '50% 10%',
     icon: '/images/realms/cultivation-icon.png',
     primary: '#1a4c3e',
     accent: '#d4af37',
@@ -63,6 +68,7 @@ export const REALMS: Realm[] = [
       'The first herald of the System, Zereth terraforms cities into labyrinths and broadcasts World Events to forge humanity into a worthy rival.',
     tags: ['Post Apocalyptic', 'Dystopia', 'Apocalypse', 'Survival'],
     image: '/images/realms/apocalypse.png',
+    imagePosition: '50% 20%',
     icon: '/images/realms/apocalypse-icon.png',
     primary: '#3a3f4b',
     accent: '#ff7300',
@@ -79,6 +85,7 @@ export const REALMS: Realm[] = [
       'An ordinary man who cheated death across 10,000 worlds, Aurelion rules the Astral Crossroads and hungers for the souls of the reborn.',
     tags: ['Portal Fantasy / Isekai', 'Reincarnation', 'Time Loop', 'Time Travel'],
     image: '/images/realms/portal.png',
+    imagePosition: '50% 25%',
     icon: '/images/realms/portal-icon.png',
     primary: '#2b1d3b',
     accent: '#ffd369',
